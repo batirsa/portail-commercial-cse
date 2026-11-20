@@ -2855,6 +2855,7 @@ function validerSelectionMultiple(){
   }
   fermer('mStock');
   renderApptsSupp();
+  majOffre65Groupe();
   toast(`✅ ${ajoutes.length} appartement(s) ajouté(s) au dossier.`,'success');
 }
 
@@ -2890,6 +2891,7 @@ function renderApptsSupp(){
 function retirerApptSupp(i){
   _apptsSupp.splice(i,1);
   renderApptsSupp();
+  majOffre65Groupe();
 }
 
 // Le prix total du dossier se calcule à partir du PRIX UNITAIRE NÉGOCIÉ saisi
@@ -2897,6 +2899,9 @@ function retirerApptSupp(i){
 // nombre total d'appartements du dossier (principal + suppléments). C'est le
 // tarif réellement convenu avec le client qui prime, pas la grille catalogue.
 function recalculerPrixTotal(){
+  if(document.getElementById('f_offre65').checked && !_offre65Expiree){
+    toast("Offre exceptionnelle : le prix est imposé (somme des prix promotionnels de chaque appartement).",'warning'); return;
+  }
   const prixUnitaire = Number(document.getElementById('f_prixUnitaireNegocie').value) || 0;
   if(!prixUnitaire){ toast('Indique le prix unitaire pour calculer le total.','danger'); return; }
   const nbTotal = 1 + _apptsSupp.length;
@@ -3032,6 +3037,7 @@ function ajouterImmeubleEntier(ilot, numImm){
     _apptsSupp.push({ stockId:a.id, ilot:a.ilot, bat:a.bat, etage:a.etage, porte:a.appt, type:a.type, surface:a.superf, prix:a.prix });
   }
   renderApptsSupp();
+  majOffre65Groupe();
   calcFinancier();
   updateRecap();
   document.getElementById('immeubleZone').style.display = 'none';
@@ -3074,6 +3080,21 @@ const OFFRE65 = {
     F4: { prixPromo: 57000000, prixNormal: 75000000, apport: 20000000 },
   },
 };
+// Achat groupé : chaque appartement du dossier (principal + suppléments) bénéficie de l'offre.
+function offre65Totaux(){
+  const lots = [document.getElementById('f_type').value, ..._apptsSupp.map(a=>a.type)];
+  const t = { prixPromo:0, prixNormal:0, apport:0, nb:lots.length, parType:{F2:0,F3:0,F4:0}, valide:true };
+  for(const x of lots){
+    const c = OFFRE65.types[x];
+    if(!c){ t.valide = false; continue; }
+    t.prixPromo += c.prixPromo; t.prixNormal += c.prixNormal; t.apport += c.apport; t.parType[x]++;
+  }
+  return t;
+}
+function majOffre65Groupe(){
+  const cb = document.getElementById('f_offre65');
+  if(cb && cb.checked && !_offre65Expiree) toggleOffre65({typeChange:true});
+}
 let _offre65Expiree = false; // dossier en cours de modification dont l'offre a expiré (prix normal déjà appliqué)
 
 // Texte contractuel de l'offre exceptionnelle pour un dossier (null si pas d'offre).
@@ -3117,15 +3138,18 @@ function appliquerEtatOffre65UI(actif, opts){
   if(actif && opts.html) info.innerHTML = opts.html;
 }
 
-function htmlInfoOffre65(type, places){
-  const conf = OFFRE65.types[type];
-  if(!conf) return '';
+function htmlInfoOffre65(tot, places){
+  if(!tot || !tot.valide) return '';
   const limite = dateLongueFR(OFFRE65.dateLimite);
-  let h = `Prix normal : <s>${fmt(conf.prixNormal)} F</s> → <b>${fmt(conf.prixPromo)} F</b> (économie de ${fmt(conf.prixNormal-conf.prixPromo)} F)<br>`
-        + `Apport initial obligatoire : <b>${fmt(conf.apport)} F</b>, à verser <b>au plus tard le ${limite}</b>.<br>`
-        + `⚠️ Si l'apport n'est pas soldé à cette date, le dossier repasse <b>automatiquement au prix normal</b> (${fmt(conf.prixNormal)} F).`;
-  const pl = places && places.types && places.types[type];
-  if(pl) h += `<br>📊 Places restantes ${type} : <b>${pl.restantes} / ${pl.quota}</b>`;
+  const detail = ['F2','F3','F4'].filter(t=>tot.parType[t]).map(t=>tot.parType[t]+' × '+t).join(' + ');
+  let h = tot.nb>1 ? `🏢 <b>Achat groupé : ${tot.nb} appartements</b> (${detail}) — l'offre s'applique à chacun.<br>` : '';
+  h += `Prix normal : <s>${fmt(tot.prixNormal)} F</s> → <b>${fmt(tot.prixPromo)} F</b> (économie de ${fmt(tot.prixNormal-tot.prixPromo)} F)<br>`
+     + `Apport initial obligatoire : <b>${fmt(tot.apport)} F</b>, à verser <b>au plus tard le ${limite}</b>.<br>`
+     + `⚠️ Si l'apport n'est pas soldé à cette date, le dossier repasse <b>automatiquement au prix normal</b> (${fmt(tot.prixNormal)} F).`;
+  if(places && places.types){
+    const l = ['F2','F3','F4'].filter(t=>tot.parType[t] && places.types[t]).map(t=>`${t} : <b>${places.types[t].restantes} / ${places.types[t].quota}</b>${tot.parType[t]>1?' (demandées : '+tot.parType[t]+')':''}`);
+    if(l.length) h += `<br>📊 Places restantes — ${l.join(' · ')}`;
+  }
   return h;
 }
 
@@ -3137,8 +3161,7 @@ async function toggleOffre65(opts){
   const prixLettres = document.getElementById('f_prixLettres');
 
   if(cb.checked){
-    const type = document.getElementById('f_type').value;
-    const conf = OFFRE65.types[type];
+    const tot = offre65Totaux();
     const refuser = (msg)=>{
       toast(msg,'warning');
       cb.checked = false;
@@ -3146,23 +3169,28 @@ async function toggleOffre65(opts){
       prix.value = _prixPrincipalCatalogue || '';
       calcFinancier(); updateRecap();
     };
-    if(!conf) return refuser("Choisissez d'abord un type F2, F3 ou F4 : l'offre ne concerne pas les autres types.");
+    if(!tot.valide) return refuser("Choisissez d'abord un type F2, F3 ou F4 : l'offre ne concerne pas les autres types (tous les appartements du dossier doivent en être).");
     if(document.getElementById('f_gracieux').checked) return refuser("Une attribution gracieuse ne peut pas être combinée à l'offre exceptionnelle.");
-    if(_apptsSupp.length) return refuser("L'offre s'applique à un seul appartement par dossier (pas d'achat groupé).");
 
     let places = null;
     try{
       places = await apiFetch('/clients/offre65/places');
       if(places.terminee) return refuser("L'offre exceptionnelle est terminée (31 décembre 2026).");
-      if(places.types[type] && places.types[type].restantes <= 0 && !_editId) return refuser(`Les places de l'offre exceptionnelle ${type} sont toutes prises.`);
+      for(const t of ['F2','F3','F4']){
+        if(tot.parType[t] && places.types[t] && places.types[t].restantes < tot.parType[t] && !_editId){
+          return refuser(`Il ne reste que ${places.types[t].restantes} place(s) de l'offre exceptionnelle ${t} (${tot.parType[t]} demandée(s)).`);
+        }
+      }
     }catch(e){ /* non bloquant : le serveur revalide de toute façon à l'enregistrement */ }
 
-    prix.value = conf.prixPromo;
+    prix.value = tot.prixPromo;
     prixLettres.value = '';
     const apportActuel = parseFloat(apport.value)||0;
-    apport.value = (opts.typeChange || apportActuel < conf.apport) ? conf.apport : apportActuel;
+    apport.value = (opts.typeChange || apportActuel < tot.apport) ? tot.apport : apportActuel;
+    // Frais d'ouverture de dossier = 1 % du prix promotionnel total (dossier nouveau uniquement).
+    if(!_editId) document.getElementById('f_frais').value = Math.round(tot.prixPromo*0.01);
     _prixEstCNPS = false;
-    appliquerEtatOffre65UI(true, { html: htmlInfoOffre65(type, places) });
+    appliquerEtatOffre65UI(true, { html: htmlInfoOffre65(tot, places) });
   } else {
     appliquerEtatOffre65UI(false);
     prix.value = _prixPrincipalCatalogue || '';
@@ -3329,11 +3357,10 @@ async function sauvegarder(){
   if(!prix && !gracieux){ toast('Le prix du logement est obligatoire.','danger'); return; }
   const offre65 = document.getElementById('f_offre65').checked;
   if(offre65){
-    const confOffre = OFFRE65.types[document.getElementById('f_type').value];
-    if(!confOffre){ toast("L'offre exceptionnelle ne concerne que les types F2, F3 et F4.",'danger'); return; }
-    if(_apptsSupp.length){ toast("L'offre exceptionnelle s'applique à un seul appartement par dossier : retirez les appartements supplémentaires.",'danger'); return; }
-    if(!_offre65Expiree && (parseFloat(document.getElementById('f_apport').value)||0) < confOffre.apport){
-      toast(`L'apport initial doit être d'au moins ${fmt(confOffre.apport)} F CFA pour bénéficier de l'offre.`,'danger'); return;
+    const totOffre = offre65Totaux();
+    if(!totOffre.valide){ toast("L'offre exceptionnelle ne concerne que les types F2, F3 et F4 (tous les appartements du dossier).",'danger'); return; }
+    if(!_offre65Expiree && (parseFloat(document.getElementById('f_apport').value)||0) < totOffre.apport){
+      toast(`L'apport initial doit être d'au moins ${fmt(totOffre.apport)} F CFA pour bénéficier de l'offre (${totOffre.nb} appartement${totOffre.nb>1?'s':''}).`,'danger'); return;
     }
   }
   const stockId = document.getElementById('f_stockId').value;
