@@ -2519,7 +2519,7 @@ function renderListe(){
       <td style="color:var(--gray);font-size:11px">${i+1}</td>
       <td><span class="badge badge-navy">${c.dossier||'—'}</span></td>
       <td><strong>${c.nom}</strong><br><span style="font-size:11px;color:var(--gray)">${c.tel||''}</span></td>
-      <td><span class="badge badge-gold">${c.type||'—'}</span></td>
+      <td><span class="badge badge-gold">${c.type||'—'}</span>${(c.appartementsSupp||[]).length?`<div style="font-size:10px;font-weight:700;color:#00294d;margin-top:3px">🏢 ${1+c.appartementsSupp.length} appart.</div>`:''}</td>
       <td style="font-family:monospace;font-size:12px">${c.porte||'—'}</td>
       <td>${vg?`<span class="badge" style="background:${vg.bg};color:${vg.color}">V${c.vague} · ${vg.mois}m</span>`:'—'}</td>
       <td style="font-weight:700;font-size:12px">${c.gracieux?'<span class="badge" style="background:#fff8e1;color:#7a5000">🎁 Gracieux</span>':fmt(c.prix)+' F'}${badgeOffre(c)}</td>
@@ -4291,10 +4291,19 @@ function voirFiche(id){
     <div style="font-size:12px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;margin-top:16px">Bien acquis</div>
     <div class="fiche-grid">
       <div class="fiche-item"><div class="fiche-label">Type</div><div class="fiche-value">${c.type||'—'} — ${c.nbPieces||'?'} pièces ${c.surface||'?'} m²</div></div>
+      <div class="fiche-item"><div class="fiche-label">Appartements souscrits</div><div class="fiche-value"><b>${1+(c.appartementsSupp||[]).length}</b>${(c.appartementsSupp||[]).length?' (achat groupé)':''}</div></div>
       <div class="fiche-item"><div class="fiche-label">N° Appartement</div><div class="fiche-value">${c.porte||'—'}</div></div>
       <div class="fiche-item"><div class="fiche-label">Îlot / Bâtiment / Étage</div><div class="fiche-value">${c.ilot||'—'} / ${c.lot||'—'} / ${c.etage||'—'}</div></div>
       <div class="fiche-item"><div class="fiche-label">Vague</div><div class="fiche-value" style="color:${vg?vg.color:'inherit'}">${vg?`🏗 V${c.vague} — ${vg.label} (${vg.mois} mois)`:'—'}</div></div>
     </div>
+    ${(c.appartementsSupp||[]).length?`
+    <div class="table-wrap" style="margin-top:10px"><table style="width:100%;font-size:12px">
+      <thead><tr><th>#</th><th>Îlot</th><th>Bât.</th><th>Étage</th><th>N° Appt</th><th>Type</th><th>Surface</th></tr></thead>
+      <tbody>
+        <tr style="font-weight:700"><td>1</td><td>${c.ilot||'—'}</td><td>${c.lot||'—'}</td><td>${c.etage||'—'}</td><td>${c.porte||'—'}</td><td>${c.type||'—'} (principal)</td><td>${c.surface||'—'} m²</td></tr>
+        ${c.appartementsSupp.map((a,i)=>`<tr><td>${i+2}</td><td>${a.ilot||'—'}</td><td>${a.bat||'—'}</td><td>${a.etage||'—'}</td><td>${a.porte||'—'}</td><td>${a.type||'—'}</td><td>${a.surface||'—'} m²</td></tr>`).join('')}
+      </tbody>
+    </table></div>`:''}
 
     <div style="font-size:12px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;margin-top:16px">Situation financière</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px">
@@ -4339,7 +4348,7 @@ function exporterExcel(){
   if(!DATA.clients.length){ toast('Aucun client à exporter.','info'); return; }
   const rows=DATA.clients.map((c,i)=>({
     'N°':i+1,'Dossier':c.dossier,'Nom':c.nom,'Téléphone':c.tel,'Email':c.email,
-    'Type':c.type,'Appartement':c.porte,'Îlot':c.ilot,'Bâtiment':c.lot,'Étage':c.etage,
+    'Type':c.type,'Nb appartements':1+(c.appartementsSupp||[]).length,'Appartement':c.porte,'Îlot':c.ilot,'Bâtiment':c.lot,'Étage':c.etage,
     'Surface':c.surface,'Vague':c.vague?`V${c.vague} — ${VAGUES[c.vague].label}`:'',
     'Prix':c.prix,'Frais':c.frais,'Apport':c.apport,'Reste':Math.max(0,(c.prix||0)-(c.apport||0)),
     'Commercial':c.commercial,'Date souscription':c.dateSign,'Mode paiement':c.modePaiement,
