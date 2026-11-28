@@ -4527,7 +4527,7 @@ function clauseImputationContrat(c, fmtN){
       <p>LE RÉSERVATAIRE étant bénéficiaire de commissions acquises auprès de BÂTIR S.A. (${refTxt}), il a demandé que tout ou partie de ces commissions serve au règlement du prix. En conséquence, une somme de <strong>${fmtN(total)} F CFA</strong> est imputée sur le prix du présent dossier, selon le détail ci-après :</p>
       <table class="echeancier-table"><thead><tr><th>Date</th><th>Décompte</th><th style="text-align:right">Montant imputé</th></tr></thead><tbody>${listeImputationsHTML(c,fmtN)}</tbody></table>
       <p>Cette imputation vaut paiement à due concurrence : elle a la même valeur libératoire qu'un versement en numéraire et vient en déduction du prix. Elle est constatée par un reçu officiel de BATIR S.A. portant la mention « Imputation de commission » et la référence du décompte. Le montant de commissions disponible pour LE RÉSERVATAIRE est réduit à due concurrence (voir Annexe 3).</p>
-      <p>La somme imputée est définitivement affectée à l'acquisition du bien : elle ne peut être reversée en espèces ni affectée à un autre dossier sans l'accord écrit de BATIR S.A. Elle est assimilée à une somme versée pour l'application des Articles Cinq et Six des présentes.</p>`;
+      <p>La somme imputée est affectée à l'acquisition du bien : elle ne peut être reversée en espèces ni affectée à un autre dossier sans l'accord écrit de BATIR S.A., sauf application de l'Article Six en cas de désistement. Elle est assimilée à une somme versée : en cas de désistement de LE RÉSERVATAIRE, l'indemnité d'immobilisation de cinq pour cent (5%) du coût du logement prévue à l'Article Six s'applique également à la partie du prix réglée par imputation de commissions.</p>`;
 }
 
 // Annexe 3 du contrat : le décompte de commissions
@@ -4564,7 +4564,7 @@ function annexeDecompteHTML(c, fmtN, dateEdit){
       ${ds.length ? '' : `<h3>Imputations sur le présent dossier</h3>
       <table class="echeancier-table"><thead><tr><th>Date</th><th>Décompte</th><th style="text-align:right">Montant imputé</th></tr></thead><tbody>${listeImputationsHTML(c,fmtN)}</tbody></table>`}
       ${recap}
-      <p style="margin-top:10px;font-size:9.5pt;color:#555">LE RÉSERVATAIRE reconnaît l'exactitude du présent décompte et accepte que les sommes imputées soient définitivement affectées au règlement du bien désigné à l'Article Un.</p>`;
+      <p style="margin-top:10px;font-size:9.5pt;color:#555">LE RÉSERVATAIRE reconnaît l'exactitude du présent décompte et accepte que les sommes imputées soient affectées au règlement du bien désigné à l'Article Un, sous réserve de l'indemnité d'immobilisation de 5 % prévue à l'Article Six en cas de désistement.</p>`;
 }
 
 // Conditions générales de souscription (Article 9) : version courte
@@ -4575,7 +4575,7 @@ function clauseImputationCGS(c, fmtN){
   return `
       <div class="prix-box" style="margin-top:12px">
         <div style="font-weight:800;color:#00294d;margin-bottom:4px">Règlement par imputation de commissions</div>
-        <p style="margin:0 0 6px">Le souscripteur étant bénéficiaire de commissions acquises auprès de BATIR S.A.${refs.length?' (décompte n° <strong>'+refs.join(', ')+'</strong>)':''}, une somme de <strong>${fmtN(total)} F CFA</strong> de ces commissions est imputée sur le prix du logement. L'imputation vaut paiement à due concurrence, au même titre qu'un versement en numéraire ; elle est constatée par un reçu portant la mention « Imputation de commission » et vient en déduction du prix et de l'échéancier. Elle est définitivement affectée au présent dossier et ne peut être reversée en espèces.</p>
+        <p style="margin:0 0 6px">Le souscripteur étant bénéficiaire de commissions acquises auprès de BATIR S.A.${refs.length?' (décompte n° <strong>'+refs.join(', ')+'</strong>)':''}, une somme de <strong>${fmtN(total)} F CFA</strong> de ces commissions est imputée sur le prix du logement. L'imputation vaut paiement à due concurrence, au même titre qu'un versement en numéraire ; elle est constatée par un reçu portant la mention « Imputation de commission » et vient en déduction du prix et de l'échéancier. Elle est assimilée à une somme versée : en cas de désistement, l'indemnité d'immobilisation de 5 % du coût du logement s'applique également à la partie réglée par imputation de commissions. Hors désistement, elle ne peut être reversée en espèces.</p>
         <table class="echeancier-table"><thead><tr><th>Date</th><th>Décompte</th><th style="text-align:right">Montant imputé</th></tr></thead><tbody>${listeImputationsHTML(c,fmtN)}</tbody></table>
         <p style="margin:6px 0 0;font-size:9.5pt;color:#555">Le décompte détaillé des commissions figure en Annexe 3 du contrat de réservation.</p>
       </div>`;
