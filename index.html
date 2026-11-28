@@ -4500,6 +4500,88 @@ async function genererDossier(id){
 }
 
 // ─────────────────────────────────────────────────────────────────
+// RÈGLEMENT PAR IMPUTATION DE COMMISSIONS
+// Le serveur joint au dossier (clients.js) les imputations enregistrées par le
+// recouvrement (c.imputationsCommission) et le décompte lié (c.decomptesCommission).
+// Ces blocs s'affichent dans le contrat de réservation (Article Cinq + Annexe 3)
+// et dans les conditions générales de souscription (Article 9) — uniquement si le
+// dossier a au moins une imputation enregistrée.
+// ─────────────────────────────────────────────────────────────────
+function dateCourteFR(iso){ return iso ? String(iso).slice(0,10).split('-').reverse().join('/') : '…………'; }
+function aImputationCommission(c){ return !!(c && Array.isArray(c.imputationsCommission) && c.imputationsCommission.length); }
+
+function listeImputationsHTML(c, fmtN){
+  return c.imputationsCommission.map(i=>`<tr><td>${dateCourteFR(i.date)}</td><td>${i.ref||'—'}</td><td style="text-align:right;font-weight:700">${fmtN(i.montant)} F CFA</td></tr>`).join('');
+}
+
+// Clause contractuelle (contrat de réservation, Article Cinq)
+function clauseImputationContrat(c, fmtN){
+  if(!aImputationCommission(c)) return '';
+  const total = Number(c.totalImputeCommission)||c.imputationsCommission.reduce((s,i)=>s+i.montant,0);
+  const ds = c.decomptesCommission||[];
+  const refTxt = ds.length
+    ? ds.map(d=>`décompte n° <strong>${d.ref}</strong>${d.date?' du '+dateCourteFR(d.date):''}${d.qualite?', qualité : '+d.qualite:''}`).join(' ; ')
+    : 'références indiquées ci-dessous';
+  return `
+      <h3>Règlement par imputation de commissions</h3>
+      <p>LE RÉSERVATAIRE étant bénéficiaire de commissions acquises auprès de BÂTIR S.A. (${refTxt}), il a demandé que tout ou partie de ces commissions serve au règlement du prix. En conséquence, une somme de <strong>${fmtN(total)} F CFA</strong> est imputée sur le prix du présent dossier, selon le détail ci-après :</p>
+      <table class="echeancier-table"><thead><tr><th>Date</th><th>Décompte</th><th style="text-align:right">Montant imputé</th></tr></thead><tbody>${listeImputationsHTML(c,fmtN)}</tbody></table>
+      <p>Cette imputation vaut paiement à due concurrence : elle a la même valeur libératoire qu'un versement en numéraire et vient en déduction du prix. Elle est constatée par un reçu officiel de BATIR S.A. portant la mention « Imputation de commission » et la référence du décompte. Le montant de commissions disponible pour LE RÉSERVATAIRE est réduit à due concurrence (voir Annexe 3).</p>
+      <p>La somme imputée est définitivement affectée à l'acquisition du bien : elle ne peut être reversée en espèces ni affectée à un autre dossier sans l'accord écrit de BATIR S.A. Elle est assimilée à une somme versée pour l'application des Articles Cinq et Six des présentes.</p>`;
+}
+
+// Annexe 3 du contrat : le décompte de commissions
+function annexeDecompteHTML(c, fmtN, dateEdit){
+  if(!aImputationCommission(c)) return '';
+  const ds = c.decomptesCommission||[];
+  const total = Number(c.totalImputeCommission)||c.imputationsCommission.reduce((s,i)=>s+i.montant,0);
+  const th = 'background:#f7f8fa;font-weight:700;width:58%';
+  const blocs = ds.length ? ds.map(d=>`
+      <table class="info-table">
+        <tr><td style="${th}">Décompte n°</td><td><strong>${d.ref}</strong>${d.date?' — établi le '+dateCourteFR(d.date):''}</td></tr>
+        <tr><td style="${th}">Bénéficiaire</td><td>${d.beneficiaire||'—'}${d.qualite?' ('+d.qualite+')':''}</td></tr>
+        <tr><td style="${th}">Commissions acquises</td><td style="text-align:right;font-weight:700">${fmtN(d.acquis)} F CFA</td></tr>
+        <tr><td style="${th}">Imputées sur le présent dossier</td><td style="text-align:right;font-weight:700;color:#1a7a4a">− ${fmtN(d.imputeCeDossier)} F CFA</td></tr>
+        <tr><td style="${th}">Imputées sur d'autres dossiers du bénéficiaire</td><td style="text-align:right">− ${fmtN(d.imputeAutres)} F CFA</td></tr>
+        <tr><td style="${th}">Reversées en espèces${d.reversements&&d.reversements.length?'<br><span style="font-weight:400;font-size:9pt;color:#555">'+d.reversements.map(r=>dateCourteFR(r.date)+' : '+fmtN(r.montant)+' F').join(' · ')+'</span>':''}</td><td style="text-align:right">− ${fmtN(d.reverse)} F CFA</td></tr>
+        <tr><td style="${th}">Solde de commissions disponible</td><td style="text-align:right;font-weight:800;color:#00294d">${fmtN(d.solde)} F CFA</td></tr>
+      </table>`).join('')
+    : `<p>Le décompte détaillé de commissions n'est pas joint à ce document : seules les imputations enregistrées sur le présent dossier sont reproduites ci-dessous.</p>`;
+  const prix = Number(c.prix)||0;
+  const verse = Number(c.apportVerse)||0;
+  const recap = c.gracieux ? '' : `
+      <h3>Incidence sur le prix du bien</h3>
+      <table class="info-table">
+        <tr><td style="${th}">Prix contractuel</td><td style="text-align:right">${fmtN(prix)} F CFA</td></tr>
+        <tr><td style="${th}">Dont réglé par imputation de commissions</td><td style="text-align:right;font-weight:700;color:#1a7a4a">${fmtN(total)} F CFA</td></tr>
+        <tr><td style="${th}">Total versé à ce jour (hors frais de dossier), toutes formes de paiement</td><td style="text-align:right">${fmtN(verse)} F CFA</td></tr>
+        <tr><td style="${th}">Reste à payer à la date d'édition</td><td style="text-align:right;font-weight:800;color:#a32d2d">${fmtN(Math.max(0,prix-verse))} F CFA</td></tr>
+      </table>`;
+  return `
+      <h2>ANNEXE 3<br><span style="font-size:10pt">DÉCOMPTE DE COMMISSIONS ET IMPUTATION SUR LE PRIX</span></h2>
+      <p>Le présent décompte, arrêté au ${dateEdit}, retrace les commissions acquises par LE RÉSERVATAIRE auprès de BATIR S.A. et l'usage qui en est fait. Il fait partie intégrante du contrat de réservation.</p>
+      ${blocs}
+      ${ds.length ? '' : `<h3>Imputations sur le présent dossier</h3>
+      <table class="echeancier-table"><thead><tr><th>Date</th><th>Décompte</th><th style="text-align:right">Montant imputé</th></tr></thead><tbody>${listeImputationsHTML(c,fmtN)}</tbody></table>`}
+      ${recap}
+      <p style="margin-top:10px;font-size:9.5pt;color:#555">LE RÉSERVATAIRE reconnaît l'exactitude du présent décompte et accepte que les sommes imputées soient définitivement affectées au règlement du bien désigné à l'Article Un.</p>`;
+}
+
+// Conditions générales de souscription (Article 9) : version courte
+function clauseImputationCGS(c, fmtN){
+  if(!aImputationCommission(c)) return '';
+  const total = Number(c.totalImputeCommission)||c.imputationsCommission.reduce((s,i)=>s+i.montant,0);
+  const refs = Array.from(new Set(c.imputationsCommission.map(i=>i.ref).filter(Boolean)));
+  return `
+      <div class="prix-box" style="margin-top:12px">
+        <div style="font-weight:800;color:#00294d;margin-bottom:4px">Règlement par imputation de commissions</div>
+        <p style="margin:0 0 6px">Le souscripteur étant bénéficiaire de commissions acquises auprès de BATIR S.A.${refs.length?' (décompte n° <strong>'+refs.join(', ')+'</strong>)':''}, une somme de <strong>${fmtN(total)} F CFA</strong> de ces commissions est imputée sur le prix du logement. L'imputation vaut paiement à due concurrence, au même titre qu'un versement en numéraire ; elle est constatée par un reçu portant la mention « Imputation de commission » et vient en déduction du prix et de l'échéancier. Elle est définitivement affectée au présent dossier et ne peut être reversée en espèces.</p>
+        <table class="echeancier-table"><thead><tr><th>Date</th><th>Décompte</th><th style="text-align:right">Montant imputé</th></tr></thead><tbody>${listeImputationsHTML(c,fmtN)}</tbody></table>
+        <p style="margin:6px 0 0;font-size:9.5pt;color:#555">Le décompte détaillé des commissions figure en Annexe 3 du contrat de réservation.</p>
+      </div>`;
+}
+
+// ─────────────────────────────────────────────────────────────────
 // CONTRAT DE RÉSERVATION EN VUE DE LA VENTE EN L'ÉTAT FUTUR D'ACHÈVEMENT
 // Document distinct des Conditions Générales de Souscription : il ne devient
 // disponible qu'une fois l'apport initial du client intégralement soldé
@@ -4619,7 +4701,7 @@ function buildContratReservation(c){
     table.info-table td{border:1px solid #ccc;padding:5px 8px;font-size:10pt;vertical-align:top}
     table.echeancier-table{width:100%;border-collapse:collapse;margin:8px 0}
     table.echeancier-table th{background:#00294d;color:#fff;font-size:9pt;padding:6px;text-align:left}
-    table.echeancier-table td{border:1px solid #ddd;padding:5px 8px;font-size:9.5pt}
+    table.echeancier-table td{border:1px solid #ddd;padding:3px 8px;font-size:9.5pt}
     .tiret{margin:2px 0 2px 16px;font-size:10.5pt}
     .tiret:before{content:"• "}
     .sig-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:30px}
@@ -4762,6 +4844,13 @@ function buildContratReservation(c){
       ${c.gracieux ? '' : `
       <p>Le présent échéancier ne pourra être modifié sans l'accord écrit préalable du réservataire.</p>
       <p>Les sommes versées s'imputeront exclusivement sur le prix d'acquisition du bien objet du présent contrat.</p>
+      ${aImputationCommission(c) ? `<div style="page-break-inside:avoid">${clauseImputationContrat(c, fmt2)}</div>
+    </div>
+    ${footer()}
+  </div>
+  <div class="doc-page">${watermark}
+    ${header()}
+    <div class="body">` : ''}
       <p>En cas de retard dans le paiement d'une échéance, le promoteur adressera au réservataire une mise en demeure écrite lui accordant un délai de quinze (15) jours pour régulariser.</p>
       <p>À défaut de régularisation dans ce délai, toute pénalité éventuellement applicable sera calculée exclusivement sur <strong>le montant de l'échéance en retard</strong> et non sur la totalité du solde restant dû.</p>
       <p>En cas de non-respect par LE RÉSERVATAIRE de l'échéancier de paiement fixé à l'Annexe 2, une pénalité de cinq pour cent (5%) TTC sera appliquée sur le montant de l'échéance en retard, sans préjudice de la faculté pour LE PROMOTEUR de suspendre l'exécution des travaux relatifs à l'appartement jusqu'à régularisation.</p>
@@ -4842,7 +4931,17 @@ function buildContratReservation(c){
     ${footer()}
   </div>`;
 
-  const pagesHTML = `${pg1}${pg2}${pg2b}${pg3}${pg4}${pg5}${pg6}${pg7}`;
+  // ── PAGE 8 : ANNEXE 3 (DÉCOMPTE DE COMMISSIONS) — seulement si imputation ──
+  const pg8 = aImputationCommission(c) ? `
+  <div class="doc-page">${watermark}
+    ${header()}
+    <div class="body">
+      ${annexeDecompteHTML(c, fmt2, dateEdit)}
+    </div>
+    ${footer()}
+  </div>` : '';
+
+  const pagesHTML = `${pg1}${pg2}${pg2b}${pg3}${pg4}${pg5}${pg6}${pg7}${pg8}`;
   const totalPages = (pagesHTML.match(/__PAGENUM__/g) || []).length;
   let numeroPage = 0;
   const pagesHTMLNumerotees = pagesHTML.replace(/__PAGENUM__/g, () => {
@@ -5511,6 +5610,15 @@ function buildPDF(c){
         <tbody>${versRows}</tbody>
       </table>
       `}
+      ${aImputationCommission(c) ? `
+    </div>
+    ${footer()}
+  </div>
+  <div class="doc-page">
+    ${header(dossier)}
+    <div class="body">
+      <h2>ARTICLE 9 (suite) : RÈGLEMENT PAR IMPUTATION DE COMMISSIONS</h2>
+      ${clauseImputationCGS(c, fmt2)}` : ''}
       <div style="margin:14px 0;display:flex;gap:24px">
         <div><strong style="color:#00294d">✓ MODE DE LIVRAISON</strong><br>
           ${c.modeLivraison==='Clés en main'?checkedBox:emptyBox} Clés en main &nbsp;&nbsp;
