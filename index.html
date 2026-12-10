@@ -655,8 +655,10 @@ textarea{resize:vertical;min-height:70px}
     </div>
     <div class="card-body">
       <p class="form-hint" style="margin-bottom:12px">Demandes reçues via le formulaire public lié à l'annonce sponsorisée. L'attribution à un commercial est faite par le Chef d'agence / Directeur Commercial — une fois attribué, le commercial concerné fait évoluer le statut au fil de son suivi.</p>
-      <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
-        <select id="lead_filtreStatut" class="filter-sel" onchange="renderLeads()">
+      <div id="leadsAlerteNA" style="display:none;margin-bottom:12px"></div>
+      <div style="display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
+        <input type="search" id="lead_recherche" class="filter-sel" placeholder="🔍 Rechercher un nom, un numéro, une profession..." style="min-width:260px;flex:1" oninput="leadsPage=1;renderLeads()">
+        <select id="lead_filtreStatut" class="filter-sel" onchange="leadsPage=1;renderLeads()">
           <option value="">Tous statuts</option>
           <option value="Nouveau">Nouveau</option>
           <option value="Pris en charge">Pris en charge</option>
@@ -664,12 +666,44 @@ textarea{resize:vertical;min-height:70px}
           <option value="Converti">Converti</option>
           <option value="Perdu">Perdu</option>
         </select>
+        <select id="lead_filtreAttrib" class="filter-sel" onchange="leadsPage=1;renderLeads()" title="Filtrer selon le commercial">
+          <option value="">Tous les commerciaux</option>
+          <option value="__NA__">⚠ Non attribués</option>
+        </select>
+        <select id="lead_filtreSource" class="filter-sel" onchange="leadsPage=1;renderLeads()">
+          <option value="">Toutes les sources</option>
+          <option value="offre">🔥 Offre 65 uniquement</option>
+          <option value="autre">Autres sources</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+        <select id="lead_tri" class="filter-sel" onchange="leadsPage=1;renderLeads()" title="Ordre d'affichage">
+          <option value="recents">Du plus récent au plus ancien</option>
+          <option value="anciens">Du plus ancien au plus récent</option>
+          <option value="nom">Par nom (A → Z)</option>
+        </select>
+        <select id="lead_parPage" class="filter-sel" onchange="leadsPage=1;renderLeads()" title="Nombre de leads par page">
+          <option value="10" selected>10 par page</option>
+          <option value="20">20 par page</option>
+          <option value="25">25 par page</option>
+          <option value="50">50 par page</option>
+          <option value="100">100 par page</option>
+        </select>
         <label id="lead_filtreMoi_wrap" style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="lead_filtreMoi" style="width:auto" onchange="renderLeads()"> Seulement les miens
+          <input type="checkbox" id="lead_filtreMoi" style="width:auto" onchange="leadsPage=1;renderLeads()"> Seulement les miens
         </label>
+        <button class="btn btn-outline btn-sm" onclick="leadsReinitFiltres()" title="Effacer tous les filtres">✖ Réinitialiser</button>
         <span id="leadsCount" style="align-self:center;font-size:12px;color:var(--gray);margin-left:auto"></span>
       </div>
+      <div id="leadsBarreLot" style="display:none;margin-bottom:12px;padding:10px 14px;background:#eef4fb;border:1px solid #c9dcf0;border-radius:8px;align-items:center;gap:10px;flex-wrap:wrap">
+        <strong id="leadsLotNb" style="font-size:13px;color:var(--navy)"></strong>
+        <select id="leadsLotCommercial" class="filter-sel"><option value="">Attribuer à...</option></select>
+        <button class="btn btn-navy btn-sm" onclick="leadsAttribuerLot()">✅ Attribuer la sélection</button>
+        <button class="btn btn-outline btn-sm" id="leadsLotTousBtn" onclick="leadsSelectionnerTousFiltres()"></button>
+        <button class="btn btn-outline btn-sm" onclick="leadsViderSelection()">Désélectionner</button>
+      </div>
       <div class="table-wrap"><table id="tLeads"></table></div>
+      <div id="leadsPagination" style="display:flex;justify-content:center;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap"></div>
     </div>
   </div>
 </div>
@@ -1856,28 +1890,152 @@ function majLeadsBadge(){
   badge.style.display = nb ? 'inline' : 'none';
 }
 
+let leadsPage = 1;
+let LEADS_SEL = new Set();   // leads cochés pour une attribution par lot
+let LEADS_FILTRES = [];      // leads correspondant aux filtres (toutes pages)
+const estChefLeads = () => ['dir_commercial','admin'].includes(currentUser.role);
+
+function leadsReinitFiltres(){
+  ['lead_recherche','lead_filtreStatut','lead_filtreAttrib','lead_filtreSource'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
+  document.getElementById('lead_tri').value='recents';
+  document.getElementById('lead_filtreMoi').checked=false;
+  leadsPage=1; renderLeads();
+}
+function leadsAfficherNonAttribues(){
+  document.getElementById('lead_filtreAttrib').value='__NA__';
+  document.getElementById('lead_filtreStatut').value='';
+  leadsPage=1; renderLeads();
+}
+function leadsAllerPage(n){ leadsPage=n; renderLeads(); const t=document.getElementById('tLeads'); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); }
+function leadsToggleSel(id,cb){ if(cb.checked) LEADS_SEL.add(id); else LEADS_SEL.delete(id); majBarreLotLeads(); majCaseTout(); }
+function leadsToggleToutePage(cb){
+  document.querySelectorAll('#tLeads input.lead-cb').forEach(c=>{ c.checked=cb.checked; if(cb.checked) LEADS_SEL.add(c.dataset.id); else LEADS_SEL.delete(c.dataset.id); });
+  majBarreLotLeads();
+}
+function leadsViderSelection(){ LEADS_SEL.clear(); renderLeads(); }
+function leadsSelectionnerTousFiltres(){ LEADS_FILTRES.forEach(l=>LEADS_SEL.add(l.id)); renderLeads(); }
+function majCaseTout(){
+  const cbs=[...document.querySelectorAll('#tLeads input.lead-cb')];
+  const all=document.getElementById('leadsCbTout');
+  if(all) all.checked = cbs.length>0 && cbs.every(c=>c.checked);
+}
+function majBarreLotLeads(){
+  const bar=document.getElementById('leadsBarreLot'); if(!bar) return;
+  if(!estChefLeads() || !LEADS_SEL.size){ bar.style.display='none'; return; }
+  bar.style.display='flex';
+  document.getElementById('leadsLotNb').textContent = `${LEADS_SEL.size} lead(s) sélectionné(s)`;
+  const btn=document.getElementById('leadsLotTousBtn');
+  const reste = LEADS_FILTRES.filter(l=>!LEADS_SEL.has(l.id)).length;
+  btn.style.display = reste ? '' : 'none';
+  btn.textContent = `Sélectionner tous les résultats (${LEADS_FILTRES.length})`;
+}
+async function leadsAttribuerLot(){
+  const nom=document.getElementById('leadsLotCommercial').value;
+  if(!nom){ toast('Choisissez d\'abord le commercial.','danger'); return; }
+  const ids=[...LEADS_SEL];
+  if(!ids.length) return;
+  if(!confirm(`Attribuer ${ids.length} lead(s) à ${nom} ?`)) return;
+  let ok=0, ko=0;
+  for(const id of ids){
+    try{
+      await apiFetch('/leads/'+encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ prisEnChargePar: nom, statut: 'Pris en charge' }) });
+      ok++;
+    }catch(e){ ko++; }
+  }
+  LEADS_SEL.clear();
+  toast(ko ? `⚠️ ${ok} attribué(s), ${ko} en échec.` : `✅ ${ok} lead(s) attribué(s) à ${nom}.`, ko?'warning':'success');
+  chargerLeads();
+}
+
+// Liste déroulante « commercial » du filtre + de l'attribution par lot (conserve le choix en cours)
+function majFiltresCommerciauxLeads(){
+  const sel=document.getElementById('lead_filtreAttrib'); if(!sel) return;
+  const courant=sel.value;
+  const noms=new Set(EQUIPE_COMMERCIALE.map(m=>m.agentName));
+  LEADS.forEach(l=>{ if(l.prisEnChargePar) noms.add(l.prisEnChargePar); });
+  const compte={}; LEADS.forEach(l=>{ if(l.prisEnChargePar) compte[l.prisEnChargePar]=(compte[l.prisEnChargePar]||0)+1; });
+  const na=LEADS.filter(l=>!l.prisEnChargePar).length;
+  sel.innerHTML = '<option value="">Tous les commerciaux</option>'
+    + `<option value="__NA__">⚠ Non attribués (${na})</option>`
+    + [...noms].sort((a,b)=>a.localeCompare(b,'fr')).map(n=>`<option value="${n}">${n} (${compte[n]||0})</option>`).join('');
+  sel.value=[...sel.options].some(o=>o.value===courant)?courant:'';
+  const lot=document.getElementById('leadsLotCommercial');
+  if(lot){
+    const v=lot.value;
+    lot.innerHTML='<option value="">Attribuer à...</option>'+EQUIPE_COMMERCIALE.map(m=>`<option value="${m.agentName}">${m.agentName}</option>`).join('');
+    lot.value=v;
+  }
+  // Bandeau d'alerte pour le Chef d'agence
+  const al=document.getElementById('leadsAlerteNA');
+  if(al){
+    if(estChefLeads() && na){
+      al.style.display='block';
+      al.innerHTML=`<div style="padding:10px 14px;background:#fff8e1;border:1px solid #f0d98a;border-radius:8px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>⚠️ <strong>${na}</strong> lead(s) en attente d'attribution.</span><button class="btn btn-sm btn-navy" onclick="leadsAfficherNonAttribues()">Voir uniquement ceux-là</button></div>`;
+    } else al.style.display='none';
+  }
+}
+
 function renderLeads(){
+  majFiltresCommerciauxLeads();
   const filtreStatut = document.getElementById('lead_filtreStatut').value;
   const filtreMoi = document.getElementById('lead_filtreMoi').checked;
+  const filtreAttrib = document.getElementById('lead_filtreAttrib').value;
+  const filtreSource = document.getElementById('lead_filtreSource').value;
+  const q = (document.getElementById('lead_recherche').value||'').trim().toLowerCase();
+  const tri = document.getElementById('lead_tri').value;
+  const parPage = parseInt(document.getElementById('lead_parPage').value,10) || 10;
+
   let list = LEADS.slice();
   if(filtreStatut) list = list.filter(l=>l.statut===filtreStatut);
   if(filtreMoi) list = list.filter(l=>l.prisEnChargePar===currentUser.fullName);
+  if(filtreAttrib==='__NA__') list = list.filter(l=>!l.prisEnChargePar);
+  else if(filtreAttrib) list = list.filter(l=>l.prisEnChargePar===filtreAttrib);
+  if(filtreSource==='offre') list = list.filter(l=>/offre/i.test(l.source||''));
+  else if(filtreSource==='autre') list = list.filter(l=>!/offre/i.test(l.source||''));
+  if(q){
+    const qn = q.replace(/\s+/g,'');
+    list = list.filter(l=>{
+      const texte = [l.nom,l.profession,l.employeur,l.contact,l.whatsapp,l.budget,l.prisEnChargePar].filter(Boolean).join(' ').toLowerCase();
+      const chiffres = [l.contact,l.whatsapp].filter(Boolean).join(' ').replace(/\s+/g,'');
+      return texte.includes(q) || (qn && chiffres.includes(qn));
+    });
+  }
+  const d = l => new Date(l.createdAt).getTime() || 0;
+  if(tri==='anciens') list.sort((a,b)=>d(a)-d(b));
+  else if(tri==='nom') list.sort((a,b)=>String(a.nom||'').localeCompare(String(b.nom||''),'fr'));
+  else list.sort((a,b)=>d(b)-d(a));
+  LEADS_FILTRES = list;
 
-  document.getElementById('leadsCount').textContent = `${list.length} / ${LEADS.length} lead(s)`;
+  const nbPages = Math.max(1, Math.ceil(list.length/parPage));
+  if(leadsPage>nbPages) leadsPage=nbPages;
+  if(leadsPage<1) leadsPage=1;
+  const debut = (leadsPage-1)*parPage;
+  const page = list.slice(debut, debut+parPage);
 
+  document.getElementById('leadsCount').textContent = list.length
+    ? `${debut+1}–${debut+page.length} sur ${list.length} lead(s) filtrés · ${LEADS.length} au total`
+    : `0 / ${LEADS.length} lead(s)`;
+
+  const chef = estChefLeads();
+  const nbCols = chef ? 13 : 12;
   const statutColor = { 'Nouveau':'#a32d2d','Pris en charge':'#b8860b','Contacté':'#00294d','Converti':'#1a7a4a','Perdu':'#888' };
   const statutBg    = { 'Nouveau':'#fceaea','Pris en charge':'#fff8e1','Contacté':'#e8f0f7','Converti':'#e8f5ee','Perdu':'#f1f1f1' };
 
   const t = document.getElementById('tLeads');
+  const pag = document.getElementById('leadsPagination');
   if(!list.length){
     t.innerHTML = '<tbody><tr><td style="padding:20px;text-align:center;color:var(--gray)">Aucun lead pour ces critères.</td></tr></tbody>';
+    pag.innerHTML='';
+    majBarreLotLeads();
     return;
   }
-  t.innerHTML = '<thead><tr><th>Reçu le</th><th>Nom</th><th>Profession</th><th>Contact</th><th>Intéressé</th><th>Type(s)</th><th>Budget</th><th>Paiement</th><th>Visite souhaitée</th><th>Statut</th><th>Pris par</th><th>Actions</th></tr></thead><tbody>' +
-    list.map(l=>{
+  t.innerHTML = '<thead><tr>' + (chef ? '<th style="width:28px"><input type="checkbox" id="leadsCbTout" style="width:auto" onchange="leadsToggleToutePage(this)" title="Tout cocher sur cette page"></th>' : '') + '<th>Reçu le</th><th>Nom</th><th>Profession</th><th>Contact</th><th>Intéressé</th><th>Type(s)</th><th>Budget</th><th>Paiement</th><th>Visite souhaitée</th><th>Statut</th><th>Pris par</th><th>Actions</th></tr></thead><tbody>' +
+    page.map(l=>{
       const date = new Date(l.createdAt).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
       const interesseBadge = l.interesse==='oui' ? '<span class="badge" style="background:#e8f5ee;color:#1a7a4a">✓ Oui</span>' : '<span class="badge" style="background:#f1f1f1;color:#888">Non</span>';
-      return `<tr>
+      const nonAttribue = !l.prisEnChargePar;
+      return `<tr${nonAttribue&&chef?' style="background:#fffdf3"':''}>
+        ${chef ? `<td><input type="checkbox" class="lead-cb" data-id="${l.id}" style="width:auto"${LEADS_SEL.has(l.id)?' checked':''} onchange="leadsToggleSel('${l.id}',this)"></td>` : ''}
         <td style="font-size:11px;white-space:nowrap">${date}</td>
         <td><strong>${l.nom}</strong>${badgeLeadOffre(l)}</td>
         <td style="font-size:12px">${l.profession||'—'}${l.employeur?' · '+l.employeur:''}</td>
@@ -1892,9 +2050,9 @@ function renderLeads(){
             ${['Nouveau','Pris en charge','Contacté','Converti','Perdu'].map(s=>`<option value="${s}"${s===l.statut?' selected':''}>${s}</option>`).join('')}
           </select>
         </td>
-        <td style="font-size:12px">${l.prisEnChargePar||'—'}</td>
+        <td style="font-size:12px">${l.prisEnChargePar||(chef?'<span style="color:#a32d2d;font-weight:700">Non attribué</span>':'—')}</td>
         <td style="white-space:nowrap">
-          ${['dir_commercial','admin'].includes(currentUser.role) ? `
+          ${chef ? `
           <select onchange="if(this.value){attribuerLead('${l.id}', this.value); this.value='';}" style="font-size:11px;padding:4px 6px;border-radius:5px;border:1px solid var(--border);margin-right:3px">
             <option value="">Attribuer à...</option>
             ${EQUIPE_COMMERCIALE.map(m=>`<option value="${m.agentName}">${m.agentName}</option>`).join('')}
@@ -1903,12 +2061,23 @@ function renderLeads(){
           <button class="btn btn-sm btn-danger" onclick="supprimerLead('${l.id}')" title="Supprimer" style="margin-left:3px">🗑</button>
         </td>
       </tr>
-      <tr id="crLeadRow_${l.id}" style="display:none"><td colspan="12" style="background:#f7f8fa;padding:12px 16px">
+      <tr id="crLeadRow_${l.id}" style="display:none"><td colspan="${nbCols}" style="background:#f7f8fa;padding:12px 16px">
         <label style="font-size:11px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.3px">📝 Compte rendu — échange avec ${l.nom}</label>
         <textarea id="crLeadTxt_${l.id}" rows="3" placeholder="Ce qui a été dit, résultat de l'échange, prochaine étape..." style="width:100%;margin-top:6px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit">${l.compteRendu||''}</textarea>
         <button class="btn btn-sm btn-navy" style="margin-top:8px" onclick="sauvegarderCompteRenduLead('${l.id}')">💾 Enregistrer le compte rendu</button>
       </td></tr>`;
     }).join('') + '</tbody>';
+
+  // Pagination
+  if(nbPages<=1){ pag.innerHTML=''; }
+  else{
+    const pages=[]; for(let i=1;i<=nbPages;i++){ if(i===1||i===nbPages||Math.abs(i-leadsPage)<=2) pages.push(i); else if(pages[pages.length-1]!=='…') pages.push('…'); }
+    pag.innerHTML = `<button class="btn btn-outline btn-sm" ${leadsPage===1?'disabled':''} onclick="leadsAllerPage(${leadsPage-1})">← Précédent</button>`
+      + pages.map(p=>p==='…'?'<span style="color:var(--gray)">…</span>':`<button class="btn btn-sm ${p===leadsPage?'btn-navy':'btn-outline'}" onclick="leadsAllerPage(${p})">${p}</button>`).join('')
+      + `<button class="btn btn-outline btn-sm" ${leadsPage===nbPages?'disabled':''} onclick="leadsAllerPage(${leadsPage+1})">Suivant →</button>`;
+  }
+  majCaseTout();
+  majBarreLotLeads();
 }
 
 function toggleCompteRenduLead(id){
