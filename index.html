@@ -4402,6 +4402,133 @@ function renderEquipeProspection(){
 // ─────────────────────────────────────────────────────────────────
 // FICHE CLIENT
 // ─────────────────────────────────────────────────────────────────
+// ── Fiche client imprimable / PDF, avec signatures et « Fait à San-Pédro, le … » ──
+function imprimerFicheClient(id){
+  const c=DATA.clients.find(x=>x.id===id); if(!c){ toast('Client introuvable.','danger'); return; }
+  const esc = v => String(v==null||v===''?'—':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const vg=c.vague&&VAGUES[c.vague]?VAGUES[c.vague]:null;
+  const reste=Math.max(0,(c.prix||0)-(c.apport||0));
+  const mens=vg?Math.ceil(reste/vg.mois):0;
+  const dateJour=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  const entreprise = c.typeSouscripteur==='entreprise';
+  const ligne=(l,v)=>`<tr><td class="k">${l}</td><td>${esc(v)}</td></tr>`;
+
+  const identite = entreprise ? [
+    ['Raison sociale',c.nom],['N° RCCM',c.rccm],["Secteur d'activité",c.secteurActivite],['Siège social',c.siegeSocial],
+    ['Représentant légal',(c.representantNom||'—')+(c.representantFonction?' ('+c.representantFonction+')':'')],
+    ["Pièce d'identité du représentant",(c.cni||'—')+' (val. '+(c.cniVal||'—')+')']
+  ] : [
+    ['Nom & prénoms',c.nom],['Date & lieu de naissance',(c.dateNaiss||'—')+' · '+(c.lieuNaiss||'—')],
+    ['CNI N°',(c.cni||'—')+' (val. '+(c.cniVal||'—')+')'],['Situation matrimoniale',c.situationMatri],
+    ['Profession',c.profession],['Employeur',c.employeur]
+  ];
+  identite.push(['Téléphone',c.tel],['Email',c.email]);
+
+  const conjoint = c.conjointNom ? `<h3>Co-souscripteur (époux / épouse)</h3><table class="info">${[
+    ['Nom & prénoms',c.conjointNom],['Date de naissance',c.conjointDateNaiss],['CNI N°',c.conjointCni],['Profession',c.conjointProfession],['Téléphone',c.conjointTel]
+  ].map(r=>ligne(r[0],r[1])).join('')}</table>` : '';
+  const mineur = c.estMineur ? `<h3>Souscripteur mineur — Représentant légal</h3><table class="info">${[
+    ['Nom & prénoms',c.repLegalNom],['Lien de parenté',c.repLegalLien],['CNI N°',c.repLegalCni],['Téléphone',c.repLegalTel]
+  ].map(r=>ligne(r[0],r[1])).join('')}</table>` : '';
+
+  const supp=(c.appartementsSupp||[]);
+  const tableSupp = supp.length ? `<table class="grid"><thead><tr><th>#</th><th>Îlot</th><th>Bât.</th><th>Étage</th><th>N° Appt</th><th>Type</th><th>Surface</th></tr></thead><tbody>
+    <tr><td>1</td><td>${esc(c.ilot)}</td><td>${esc(c.lot)}</td><td>${esc(c.etage)}</td><td>${esc(c.porte)}</td><td>${esc(c.type)} (principal)</td><td>${esc(c.surface)} m²</td></tr>
+    ${supp.map((a,i)=>`<tr><td>${i+2}</td><td>${esc(a.ilot)}</td><td>${esc(a.bat)}</td><td>${esc(a.etage)}</td><td>${esc(a.porte)}</td><td>${esc(a.type)}</td><td>${esc(a.surface)} m²</td></tr>`).join('')}
+  </tbody></table>` : '';
+
+  const vers=c.versements||[];
+  const nbCol = vers.length>12 ? 3 : 1;
+  const parCol = Math.ceil(vers.length/nbCol);
+  const tableEch = vers.length ? `<h3>Échéancier (${vers.length} mensualités)</h3><table class="grid ech"><thead><tr>${'<th>N°</th><th>Montant</th><th>Date</th>'.repeat(nbCol)}</tr></thead><tbody>${
+    (()=>{ let h='';
+      for(let i=0;i<parCol;i++){
+        h+='<tr>'; for(let k=0;k<nbCol;k++){ const v=vers[i+k*parCol]; h+= v?`<td>${v.num}</td><td>${esc(v.montant)}</td><td>${esc(v.date)}</td>`:'<td></td><td></td><td></td>'; }
+        h+='</tr>'; }
+      return h; })()
+  }</tbody></table>` : '';
+
+  const promo = c.promoOffre ? `<div class="promo">🔥 ${texteOffreContrat(c, fmt)}</div>` : '';
+  const nomClient = entreprise ? (c.representantNom||c.nom) : c.nom;
+  const nomDir = (currentUser && currentUser.role==='dir_commercial') ? (currentUser.fullName||'') : '';
+
+  const html=`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Fiche client — ${esc(c.nom)}</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Arial,sans-serif;font-size:10pt;color:#111;background:#fff}
+  .page{max-width:210mm;margin:0 auto;padding:12mm 14mm}
+  .header{display:flex;justify-content:space-between;align-items:flex-start}
+  .header img{height:40px}
+  .hsub{font-style:italic;color:#00294d;font-size:8.5pt;margin-top:2px}
+  .band{background:linear-gradient(to right,#dce8f2,#eef4f9);color:#1a3a5c;font-size:7.5pt;font-weight:700;text-align:center;padding:4px 8px;margin-top:6px;border-top:1px solid #b8cfe0;border-bottom:1px solid #b8cfe0}
+  h1{font-size:15pt;color:#00294d;text-align:center;margin:8px 0 1px}
+  .dossier{text-align:center;color:#a32d2d;font-weight:700;font-size:9.5pt;margin-bottom:8px}
+  h3{font-size:9pt;color:#00294d;text-transform:uppercase;letter-spacing:.4px;margin:8px 0 3px;border-bottom:1.5px solid #f36f00;padding-bottom:2px;break-after:avoid}
+  table{width:100%;border-collapse:collapse}
+  table.info td{border:1px solid #ccc;padding:2px 8px;font-size:9.5pt}
+  table.info td.k{width:34%;font-weight:700;background:#f4f6f9}
+  table.grid th{background:#00294d;color:#fff;font-size:8pt;padding:4px}
+  table.grid td{border:1px solid #ddd;padding:3px 6px;font-size:9pt;text-align:center}
+  table.ech td{font-size:8.5pt;padding:1px 5px}
+  .promo{margin:6px 0;padding:7px 10px;border:1px solid #f0c9a8;background:#fdeee6;border-radius:5px;font-size:9pt;line-height:1.5;color:#7a3300}
+  .obs{margin-top:8px;padding:6px 10px;border:1px solid #ddd;background:#f7f8fa;font-size:9pt}
+  .sign-zone{margin-top:12px;break-inside:avoid}
+  .fait{text-align:right;font-size:10pt;margin-bottom:6px}
+  .signs{display:flex;gap:16mm}
+  .sign{flex:1;text-align:center;font-size:9.5pt}
+  .sign .t{font-weight:700;color:#00294d;text-transform:uppercase;font-size:9pt}
+  .sign .n{margin-top:2px;font-size:9pt;color:#444;min-height:12pt}
+  .sign .box{height:20mm;border:1px solid #999;border-radius:4px;margin-top:6px}
+  .sign .m{font-size:7.5pt;color:#888;margin-top:3px}
+  .footer-bar{background:#f7f8fa;border-top:1.5px solid #f36f00;padding:5px 10px;font-size:7pt;color:#888;text-align:center;margin-top:10px}
+  @media print{@page{size:A4 portrait;margin:7mm}.page{max-width:none;padding:0}.no-print{display:none!important}}
+</style></head><body><div class="page">
+  <div class="header"><div><img src="${LOGO_BATIR}" alt="BÂTIR S.A"><div class="hsub">Des <span style="background:#f9d9b8">Références qui donnent de l'Assur</span>ance</div></div>
+  <div style="text-align:right;font-size:8.5pt;color:#888">Édité le ${dateJour}</div></div>
+  <div class="band">Bâtiments, Contrôles, Travaux publics, Etudes techniques, Promotions Immobilières, Réaménagements, Ventes de terrains</div>
+  <h1>FICHE CLIENT</h1>
+  <div class="dossier">Dossier ${esc(c.dossier)} · Souscription du ${esc(c.dateSign)}</div>
+  ${promo}
+  <h3>Identification${entreprise?' — Entreprise':''}</h3>
+  <table class="info">${identite.map(r=>ligne(r[0],r[1])).join('')}</table>
+  ${conjoint}${mineur}
+  <h3>Bien acquis</h3>
+  <table class="info">
+    ${ligne('Type',(c.type||'—')+' — '+(c.nbPieces||'?')+' pièces '+(c.surface||'?')+' m²')}
+    ${ligne('Appartements souscrits',(1+supp.length)+(supp.length?' (achat groupé)':''))}
+    ${ligne('N° appartement',c.porte)}
+    ${ligne('Îlot / Bâtiment / Étage',(c.ilot||'—')+' / '+(c.lot||'—')+' / '+(c.etage||'—'))}
+    ${ligne('Vague de livraison',vg?('V'+c.vague+' — '+vg.label+' ('+vg.mois+' mois)'):'—')}
+  </table>
+  ${tableSupp}
+  <h3>Situation financière</h3>
+  <table class="info">
+    ${ligne('Prix du logement',fmt(c.prix||0)+' F CFA')}
+    ${ligne('Frais de dossier',fmt(c.frais||0)+' F CFA')}
+    ${ligne('Apport initial',fmt(c.apport||0)+' F CFA')}
+    ${ligne('Reste à payer',fmt(reste)+' F CFA')}
+    ${vg?ligne('Mensualité',fmt(mens)+' F CFA'):''}
+    ${ligne('Frais de dossier versés',fmt(c.fraisVerse||0)+' / '+fmt(c.fraisRequis||0)+' F CFA')}
+    ${ligne('Apport initial versé',fmt(c.apportVerse||0)+' / '+fmt(c.apportRequis||0)+' F CFA')}
+  </table>
+  ${tableEch}
+  ${(c.commercial||c.gestionnaire)?`<p style="margin-top:8px;font-size:9pt;color:#555">Commercial : <b>${esc(c.commercial)}</b>${c.gestionnaire?' · Gestionnaire : <b>'+esc(c.gestionnaire)+'</b>':''}</p>`:''}
+  ${c.obs?`<div class="obs">Observations : ${esc(c.obs)}</div>`:''}
+
+  <div class="sign-zone">
+    <div class="fait">Fait à San-Pédro, le ${dateJour}</div>
+    <div class="signs">
+      <div class="sign"><div class="t">Le Client</div><div class="n">${esc(nomClient)}</div><div class="box"></div><div class="m">Signature précédée de la mention « Lu et approuvé »</div></div>
+      <div class="sign"><div class="t">Le Directeur Commercial</div><div class="n">${nomDir.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div><div class="box"></div><div class="m">Signature et cachet</div></div>
+    </div>
+  </div>
+  <div class="footer-bar">Siège Social : Cocody Riviera-Attoban ESPACE KAYLA 1<sup>er</sup> Etage, Appartement n°2 – 06 BP 1975 Abidjan 06 &nbsp;·&nbsp; Tél. : +225 27 22 43 67 24 / 22 43 75 53 &nbsp;·&nbsp; www.batir-sa.com &nbsp;·&nbsp; flash@batir-sa.com</div>
+  <div class="no-print" style="text-align:center;margin-top:16px"><button onclick="window.print()" style="background:#00294d;color:white;border:none;padding:12px 20px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">🖨 Imprimer / Enregistrer en PDF</button></div>
+</div></body></html>`;
+  const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+  window.open(url,'_blank');
+}
+
 function voirFiche(id){
   const c=DATA.clients.find(x=>x.id===id); if(!c) return;
   const vg=c.vague&&VAGUES[c.vague]?VAGUES[c.vague]:null;
@@ -4506,6 +4633,7 @@ function voirFiche(id){
   document.getElementById('mFicheFooter').innerHTML=`
     <button class="btn btn-outline" onclick="fermer('mFiche')">Fermer</button>
     <button class="btn btn-outline btn-sm" onclick="editerClient('${c.id}');fermer('mFiche')">✏️ Modifier</button>
+    <button class="btn btn-outline btn-sm" onclick="imprimerFicheClient('${c.id}')" title="Imprimer ou enregistrer en PDF, avec signatures">🖨 Imprimer la fiche</button>
     <button class="btn btn-navy" onclick="fermer('mFiche');genererDossier('${c.id}')">📄 Générer le dossier PDF</button>
     <button class="btn ${c.apportSolde?'btn-navy':'btn-outline'}" ${c.apportSolde?`onclick="fermer('mFiche');genererContratReservation('${c.id}')"`:'disabled'} title="${c.apportSolde?'':'Disponible une fois apport initial intégralement soldé'}">📜 Contrat de réservation${c.apportSolde?'':' 🔒'}</button>
   `;
