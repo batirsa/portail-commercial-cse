@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#00294d">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>BÂTIR S.A — Souscription Cité Sainte-Élisabeth</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
@@ -168,6 +172,75 @@ textarea{resize:vertical;min-height:70px}
   body{ background:white; }
   .card{ box-shadow:none; border:1px solid #ccc; break-inside:avoid; }
 }
+/* ═══ VAGUE 2 — usage terrain ═══ */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.kpi-row .kpi{border-radius:8px;padding:8px 12px;text-align:center;border:1px solid}
+.kpi-row .kpi .kn{font-size:10px;text-transform:uppercase;color:#666;margin-bottom:3px;font-weight:700}
+.kpi-row .kpi .kv{font-size:20px;font-weight:900}
+.v2-contact{display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:6px;vertical-align:middle}
+.v2-btn{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;text-decoration:none;color:#fff!important;line-height:1}
+.v2-call{background:var(--navy)}.v2-wa{background:#1fa855}
+.v2-btn span{display:none}
+.v2-sync{font-size:12px;font-weight:700;margin:0 0 10px;padding:6px 10px;border-radius:8px;display:none}
+.v2-sync.ok{display:block;background:#e8f5ee;color:#1a7a4a}.v2-sync.att{display:block;background:#fff3d6;color:#8a5a00}.v2-sync.err{display:block;background:#fdeceb;color:#a32d2d}
+.v2-rel{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:#eef4fb;color:#00294d}
+.v2-rel.late{background:#fdeceb;color:#a32d2d}
+/* page Aujourd'hui */
+.v2-hello{font-size:20px;font-weight:800;color:var(--navy);margin-bottom:2px}.v2-date{font-size:13px;color:var(--gray);margin-bottom:14px;text-transform:capitalize}
+.v2-big{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.v2-big button{border:none;border-radius:14px;padding:18px 10px;font-size:15px;font-weight:800;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:var(--shadow)}
+.v2-big button b{font-size:26px;line-height:1}
+.v2-b1{background:var(--orange)}.v2-b2{background:var(--navy)}.v2-b3{background:#1a7a4a}
+.v2-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.v2-item:last-child{border-bottom:none}
+.v2-item .nm{font-weight:800;font-size:14px}.v2-item .sub{font-size:12px;color:var(--gray);margin-top:2px}
+.v2-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.v2-mini{border:1px solid var(--border);background:#fff;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
+.v2-vide{color:var(--gray);font-size:13px;padding:8px 0}
+.v2-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.v2-chip{border:1.5px solid var(--border);background:#fff;border-radius:999px;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer}
+.v2-chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.v2-chip.ok.on{background:#1a7a4a;border-color:#1a7a4a}.v2-chip.no.on{background:#a32d2d;border-color:#a32d2d}.v2-chip.wait.on{background:#b85c00;border-color:#b85c00}
+.v2-fab{display:none;position:fixed;right:16px;bottom:18px;z-index:900;width:58px;height:58px;border-radius:50%;border:none;background:var(--orange);color:#fff;font-size:30px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer}
+#v2Hors{display:none;background:#fff3d6;color:#8a5a00;font-size:12px;font-weight:700;text-align:center;padding:6px 10px}
+@media(max-width:680px){
+  html,body{overflow-x:hidden}
+  .topbar{height:auto;min-height:48px;flex-wrap:wrap;gap:8px;padding:8px 12px}
+  .topbar-sub,.topbar-divider,.topbar-title{display:none}
+  .topbar-right{flex-wrap:wrap;gap:6px;margin-left:auto;align-items:center}
+  .topbar-right button[onclick^="genererDossierVierge"],.topbar-right button[onclick^="genererFicheIdentification"],.topbar-right button[onclick^="exporterExcel"]{display:none}
+  .session-badge{font-size:11px;max-width:150px}
+  .nav-tabs{overflow-x:auto;white-space:nowrap;padding:0 6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .nav-tabs::-webkit-scrollbar{display:none}
+  .nav-tab{flex:0 0 auto;padding:12px 12px;font-size:13px}
+  .main{padding:10px}
+  .card-body{padding:14px}
+  .stats-row{grid-template-columns:1fr 1fr!important;gap:10px}
+  [style*="grid-template-columns:1fr 1fr"]{grid-template-columns:1fr!important}
+  input,select,textarea{font-size:16px!important;min-height:42px}
+  .btn{min-height:42px}
+  .btn-sm{min-height:38px}
+  .modal-overlay{padding:8px}
+  .modal-body{padding:16px}
+  .v2-big{gap:8px}.v2-big button{padding:14px 4px;font-size:13px}
+  .v2-btn{padding:9px 14px;font-size:14px}.v2-btn span{display:inline}
+  body.v2-app .v2-fab{display:block}
+  #toastZone{right:12px;left:12px;bottom:88px}.toast{max-width:none}
+  /* tableaux → cartes */
+  .table-wrap{overflow:visible}
+  table.cartes{display:block;width:100%}
+  table.cartes thead{display:none}
+  table.cartes tbody{display:block}
+  table.cartes tr{display:block;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:10px;padding:8px 12px;box-shadow:var(--shadow)}
+  table.cartes td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0!important;border:none!important;text-align:right;white-space:normal!important;max-width:none!important;min-width:0}
+  table.cartes td::before{content:attr(data-label);font-weight:700;color:var(--gray);font-size:11px;text-transform:uppercase;text-align:left;flex:0 0 36%}
+  table.cartes td[data-label=""]::before{content:none}
+  table.cartes td[data-label=""]{justify-content:flex-start;flex-wrap:wrap}
+  table.cartes td:empty{display:none}
+  table.cartes td input:not([type=checkbox]),table.cartes td select,table.cartes td textarea{flex:1;min-width:0;width:100%}
+}
+.form-label{display:block;font-size:12px;font-weight:700;color:var(--navy);margin-bottom:4px}
+#navAuj{order:-1}
 </style>
 </head>
 <body>
@@ -226,8 +299,10 @@ textarea{resize:vertical;min-height:70px}
   <button class="nav-tab" id="navVoeux" onclick="goTab('voeux',this)">🎉 Vœux <span id="voeuxBadge" class="badge" style="background:var(--danger);color:white;display:none;margin-left:4px"></span></button>
   <button class="nav-tab" id="navStock" onclick="goTab('stock',this)" style="display:none">🏢 Stock</button>
   <button class="nav-tab" id="navAdmin" onclick="goTab('admin',this)" style="display:none">🔐 Administration</button>
+  <button class="nav-tab" id="navAuj" onclick="goTab('aujourdhui',this)">🏠 Aujourd'hui</button>
 </div>
 
+<div id="v2Hors">📵 Hors connexion — vos saisies sont gardées sur ce téléphone</div>
 <div class="main">
 
 <div class="scope-toggle" id="scopeToggle" style="display:none;max-width:340px">
@@ -236,7 +311,21 @@ textarea{resize:vertical;min-height:70px}
 </div>
 
 <!-- ══ DASHBOARD ══ -->
-<div class="page active" id="page-dashboard">
+<!-- ══ VAGUE 2 : page Aujourd'hui ══ -->
+<div class="page" id="page-aujourdhui">
+  <div class="v2-hello" id="v2Hello"></div>
+  <div class="v2-date" id="v2Date"></div>
+  <div class="v2-big">
+    <button class="v2-b1" onclick="v2OuvrirRapide()"><b>＋</b>Prospect rapide</button>
+    <button class="v2-b2" onclick="v2NouveauClient()"><b>👤</b>Nouveau client</button>
+    <button class="v2-b3" onclick="v2AllerRapport()"><b>📝</b>Rapport du jour</button>
+  </div>
+  <div class="card" style="margin-bottom:14px"><div class="card-header"><div class="card-title">📝 Mon rapport du jour</div></div><div class="card-body" id="v2Rapport"><div class="v2-vide">Chargement…</div></div></div>
+  <div class="card" style="margin-bottom:14px"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center"><div class="card-title">📢 Leads à traiter</div><button class="v2-mini" onclick="goTab('leads',document.getElementById('navLeads'))">Voir tout</button></div><div class="card-body" id="v2Leads"><div class="v2-vide">Chargement…</div></div></div>
+  <div class="card" style="margin-bottom:14px"><div class="card-header"><div class="card-title">🤝 Promesses à relancer</div></div><div class="card-body" id="v2Promesses"><div class="v2-vide">Chargement…</div></div></div>
+</div>
+
+<div class="page" id="page-dashboard">
   <div id="voeuxAlerte"></div>
   <div class="stats-row" id="statsRow"></div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;flex-wrap:wrap">
@@ -1371,6 +1460,7 @@ async function initApp(){
   try{
     const data = await apiFetch('/auth/me');
     currentUser = data.user;
+    try{ localStorage.setItem('batir_user_cache', JSON.stringify(currentUser)); }catch(e){}
     if(!['commercial','dir_commercial','admin'].includes(currentUser.role)){
       throw new Error('Rôle non autorisé');
     }
@@ -1378,6 +1468,21 @@ async function initApp(){
     currentProjet = currentUser.projet || localStorage.getItem(PROJET_KEY) || 'CSE';
     await startApp();
   }catch(e){
+    // Pas de réseau au lancement : on reste connecté avec le profil gardé sur le téléphone
+    // (au lieu de déconnecter). Les saisies partent dès que le réseau revient.
+    if(String(e && e.message).startsWith('Impossible de joindre')){
+      try{
+        const cache = JSON.parse(localStorage.getItem('batir_user_cache')||'null');
+        if(cache && ['commercial','dir_commercial','admin'].includes(cache.role)){
+          currentUser = cache;
+          teamScope = (currentUser.role === 'commercial') ? 'own' : 'team';
+          currentProjet = currentUser.projet || localStorage.getItem(PROJET_KEY) || 'CSE';
+          const h = document.getElementById('v2Hors'); if(h) h.style.display = 'block';
+          await startApp();
+          return;
+        }
+      }catch(e2){}
+    }
     logout();
   }
 }
@@ -1396,6 +1501,7 @@ async function startApp(){
   // commerciaux (en vue équipe) apparaissent sans avoir à cliquer sur 🔄 ni se reconnecter.
   if(_autoRefreshTimer) clearInterval(_autoRefreshTimer);
   _autoRefreshTimer = setInterval(autoRefreshTick, 45000);
+  if(window.v2Demarrer) v2Demarrer();
 }
 
 // Le sélecteur de projet n'est visible QUE pour un compte "tous projets"
@@ -2054,9 +2160,9 @@ function renderLeads(){
       return `<tr${nonAttribue&&chef?' style="background:#fffdf3"':''}>
         ${chef ? `<td><input type="checkbox" class="lead-cb" data-id="${l.id}" style="width:auto"${LEADS_SEL.has(l.id)?' checked':''} onchange="leadsToggleSel('${l.id}',this)"></td>` : ''}
         <td style="font-size:11px;white-space:nowrap">${date}</td>
-        <td><strong>${vxEsc(l.nom)}</strong>${badgeLeadOffre(l)}</td>
+        <td><strong>${vxEsc(l.nom)}</strong>${badgeLeadOffre(l)}<div>${badgeRelance(l)}</div></td>
         <td style="font-size:12px">${vxEsc(l.profession||'—')}${l.employeur?' · '+vxEsc(l.employeur):''}</td>
-        <td style="font-size:12px">📞 ${vxEsc(l.contact)}${l.whatsapp?'<br>💬 '+vxEsc(l.whatsapp):''}</td>
+        <td style="font-size:12px">📞 ${vxEsc(l.contact)}${l.whatsapp?'<br>💬 '+vxEsc(l.whatsapp):''}<div style="margin-top:4px">${boutonsContact(l.whatsapp||l.contact)}</div></td>
         <td>${interesseBadge}</td>
         <td style="font-size:12px">${(l.typesLogement||[]).join(', ')||'—'}</td>
         <td style="font-size:12px">${vxEsc(l.budget||'—')}</td>
@@ -2074,6 +2180,7 @@ function renderLeads(){
             <option value="">Attribuer à...</option>
             ${EQUIPE_COMMERCIALE.map(m=>`<option value="${m.agentName}">${m.agentName}</option>`).join('')}
           </select>` : ''}
+          <button class="btn btn-sm btn-outline" onclick="v2OuvrirRelance('${l.id}')" title="Programmer une relance">📆</button>
           <button class="btn btn-sm btn-outline" onclick="toggleCompteRenduLead('${l.id}')" title="Compte rendu du contact">📝${l.compteRendu?' ✓':''}</button>
           ${chef ? `<button class="btn btn-sm btn-danger" onclick="supprimerLead('${l.id}')" title="Supprimer" style="margin-left:3px">🗑</button>` : ''}
         </td>
@@ -2562,7 +2669,7 @@ function renderDashboard(){
   t.innerHTML=`<thead><tr><th>Dossier</th><th>Nom</th><th>Type</th><th>Prix</th><th>Commercial</th><th>Actions</th></tr></thead>
   <tbody>${recents.map(c=>`<tr>
     <td><span class="badge badge-navy">${c.dossier||'—'}</span></td>
-    <td><strong>${c.nom}</strong><br><span style="font-size:11px;color:var(--gray)">${c.tel||''}</span></td>
+    <td><strong>${vxEsc(c.nom)}</strong><br><span style="font-size:11px;color:var(--gray)">${vxEsc(c.tel||'')}</span> ${boutonsContact(c.tel)}</td>
     <td><span class="badge badge-gold">${c.type||'—'}</span></td>
     <td style="font-weight:600">${fmt(c.prix)} F</td>
     <td>${c.commercial||'—'}</td>
@@ -2704,7 +2811,7 @@ function renderListe(){
     return `<tr>
       <td style="color:var(--gray);font-size:11px">${i+1}</td>
       <td><span class="badge badge-navy">${c.dossier||'—'}</span></td>
-      <td><strong>${c.nom}</strong><br><span style="font-size:11px;color:var(--gray)">${c.tel||''}</span></td>
+      <td><strong>${vxEsc(c.nom)}</strong><br><span style="font-size:11px;color:var(--gray)">${vxEsc(c.tel||'')}</span> ${boutonsContact(c.tel)}</td>
       <td><span class="badge badge-gold">${c.type||'—'}</span>${(c.appartementsSupp||[]).length?`<div style="font-size:10px;font-weight:700;color:#00294d;margin-top:3px">🏢 ${1+c.appartementsSupp.length} appart.</div>`:''}</td>
       <td style="font-family:monospace;font-size:12px">${c.porte||'—'}</td>
       <td>${vg?`<span class="badge" style="background:${vg.bg};color:${vg.color}">V${c.vague} · ${vg.mois}m</span>`:'—'}</td>
@@ -4064,7 +4171,7 @@ function renderProspectsTable(){
       const badgeRep = p.aRepondu==='oui' ? '<span class="badge" style="background:#e8f5ee;color:#1a7a4a">✓ Oui</span>' : '<span class="badge" style="background:#fceaea;color:#a32d2d">✗ Non</span>';
       const badgeType = (function(){ const ti=typeInfo[p.type]||typeInfo['Téléphonique']; return '<span class="badge" style="background:'+ti.bg+';color:'+ti.c+'">'+ti.icon+' '+ti.lbl+'</span>'; })();
       const badgeProm = p.promesseSouscription==='oui' ? '<span class="badge" style="background:#e8f5ee;color:#1a7a4a">🤝 '+(p.delaiPrevu?new Date(p.delaiPrevu).toLocaleDateString('fr-FR'):'Oui')+'</span>' : '—';
-      return '<tr><td>'+badgeType+'</td><td style="font-size:12px">'+(p.heure||'—')+'</td><td><strong>'+p.nom+'</strong></td><td style="font-size:12px">'+(p.contact||'—')+'</td>'+
+      return '<tr><td>'+badgeType+'</td><td style="font-size:12px">'+(p.heure||'—')+'</td><td><strong>'+vxEsc(p.nom)+'</strong></td><td style="font-size:12px">'+vxEsc(p.contact||'—')+boutonsContact(p.contact)+'</td>'+
         '<td>'+badgeRep+'</td>'+
         '<td><span class="badge" style="background:#f1f1f1;color:'+(interetColor[p.interet]||'#666')+'">'+(p.interet||'Aucun')+'</span></td>'+
         '<td>'+badgeProm+'</td>'+
@@ -4141,7 +4248,7 @@ function ajouterProspect(){
   fermer('mProspect');
   renderProspectsTable();
   renderRapportStats();
-  toast('Prospect ajouté à la liste — pense à enregistrer le rapport.','success');
+  toast('✅ Prospect ajouté — rapport enregistré automatiquement.','success');
 }
 
 function supprimerProspectListe(idx){
@@ -4358,7 +4465,7 @@ function renderPromesses(rapports){
         ? '<span class="badge" style="background:#fceaea;color:#a32d2d">⏰ Délai dépassé</span>'
         : '<span class="badge" style="background:#e8f5ee;color:#1a7a4a">🤝 En attente</span>';
       return '<tr>'+(isTeam?'<td><strong>'+x.commercial+'</strong></td>':'')+
-        '<td>'+p.nom+'</td><td style="font-size:12px">'+(p.contact||'—')+'</td>'+
+        '<td>'+vxEsc(p.nom)+'</td><td style="font-size:12px">'+vxEsc(p.contact||'—')+boutonsContact(p.contact)+'</td>'+
         '<td><span class="badge" style="background:#f1f1f1;color:#00294d">'+(p.interet||'—')+'</span></td>'+
         '<td>'+(p.delaiPrevu?new Date(p.delaiPrevu).toLocaleDateString('fr-FR'):'—')+'</td>'+
         '<td>'+statutBadge+'</td>'+
@@ -6099,5 +6206,364 @@ initApp();
 document.querySelector('.nav-tab').classList.add('active');
 </script>
 </div><!-- /#appRoot -->
+<!-- ══ VAGUE 2 : prospect rapide ══ -->
+<div class="modal-overlay" id="mQuick"><div class="modal">
+  <div class="modal-header"><div style="font-weight:800">⚡ Prospect rapide</div><button class="modal-close" onclick="fermer('mQuick')">×</button></div>
+  <div class="modal-body">
+    <label class="form-label">Nom *</label>
+    <input type="text" id="q_nom" placeholder="Nom du prospect" autocomplete="off" style="width:100%;margin-bottom:10px">
+    <label class="form-label">Téléphone *</label>
+    <input type="tel" id="q_tel" inputmode="tel" placeholder="07 00 00 00 00" autocomplete="off" style="width:100%;margin-bottom:10px">
+    <label class="form-label">Résultat</label>
+    <div class="v2-chips" id="q_res">
+      <button type="button" class="v2-chip ok on" data-v="interesse">✅ Intéressé</button>
+      <button type="button" class="v2-chip wait" data-v="norep">📵 Pas de réponse</button>
+      <button type="button" class="v2-chip no" data-v="non">❌ Pas intéressé</button>
+    </div>
+    <div id="q_interetWrap" style="margin-top:12px">
+      <label class="form-label">Intéressé par</label>
+      <div class="v2-chips" id="q_int"><button type="button" class="v2-chip" data-v="F2">F2</button><button type="button" class="v2-chip" data-v="F3">F3</button><button type="button" class="v2-chip" data-v="F4">F4</button></div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;font-weight:700"><input type="checkbox" id="q_prom" style="width:auto;min-height:0"> 🤝 Promesse de souscription</label>
+      <input type="date" id="q_delai" style="display:none;width:100%;margin-top:8px">
+    </div>
+    <label class="form-label" style="margin-top:12px">Contact</label>
+    <div class="v2-chips" id="q_type"><button type="button" class="v2-chip on" data-v="Téléphonique">📞 Tél.</button><button type="button" class="v2-chip" data-v="Physique">🚶 Physique</button><button type="button" class="v2-chip" data-v="RDV">📅 RDV</button><button type="button" class="v2-chip" data-v="Visite chantier">🏗️ Chantier</button></div>
+    <label class="form-label" style="margin-top:12px">Note (facultatif)</label>
+    <input type="text" id="q_note" placeholder="Ex. rappeler jeudi, veut un F3" autocomplete="off" style="width:100%">
+  </div>
+  <div class="modal-footer" style="flex-wrap:wrap">
+    <button class="btn btn-outline" onclick="v2EnregistrerRapide(true)">Enregistrer + suivant</button>
+    <button class="btn btn-orange" onclick="v2EnregistrerRapide(false)">💾 Enregistrer</button>
+  </div>
+</div></div>
+
+<!-- ══ VAGUE 2 : relance d'un lead ══ -->
+<div class="modal-overlay" id="mRelance"><div class="modal">
+  <div class="modal-header"><div style="font-weight:800" id="rel_titre">📆 Relance</div><button class="modal-close" onclick="fermer('mRelance')">×</button></div>
+  <div class="modal-body">
+    <label class="form-label">À faire</label>
+    <select id="rel_action" style="width:100%;margin-bottom:10px"><option>Rappeler</option><option>Envoyer la proforma</option><option>Proposer une visite du chantier</option><option>Rendez-vous à l'agence</option><option>Relancer pour l'apport</option><option>Autre</option></select>
+    <label class="form-label">Quand</label>
+    <div class="v2-chips" id="rel_rapide"><button type="button" class="v2-chip" data-j="0">Aujourd'hui</button><button type="button" class="v2-chip on" data-j="1">Demain</button><button type="button" class="v2-chip" data-j="3">Dans 3 jours</button><button type="button" class="v2-chip" data-j="7">Dans 1 semaine</button></div>
+    <input type="date" id="rel_date" style="width:100%;margin-top:10px">
+    <input type="hidden" id="rel_id">
+  </div>
+  <div class="modal-footer"><button class="btn btn-outline" onclick="v2EnleverRelance()">Retirer la relance</button><button class="btn btn-orange" onclick="v2EnregistrerRelance()">💾 Enregistrer</button></div>
+</div></div>
+
+<button class="v2-fab" id="v2Fab" onclick="v2OuvrirRapide()" title="Prospect rapide" aria-label="Prospect rapide">＋</button>
+
+<script>
+/* ═══ VAGUE 2 — usage terrain (page Aujourd'hui, prospect rapide, rapport enregistré automatiquement, relances) ═══ */
+(function(){
+'use strict';
+const E = s => vxEsc(s);
+const $ = id => document.getElementById(id);
+const U = () => (typeof currentUser!=='undefined' ? currentUser : null);
+const aujourdhui = () => ymd(new Date());
+const nettoyer = s => String(s==null?'':s).replace(/[<>"]/g,'').trim();
+
+/* ── Numéros : boutons Appeler / WhatsApp ── */
+function numIntl(n){
+  let d = String(n==null?'':n).replace(/\D/g,'');
+  if(d.startsWith('00')) d = d.slice(2);
+  if(d.length===10) d = '225'+d;          // 07 03 75 60 21 → 225 0703756021
+  return d;
+}
+window.boutonsContact = function(n){
+  const d = numIntl(n);
+  if(d.length < 11) return '';
+  return '<span class="v2-contact"><a class="v2-btn v2-call" href="tel:+'+d+'" title="Appeler" onclick="event.stopPropagation()">📞<span> Appeler</span></a>'+
+         '<a class="v2-btn v2-wa" href="https://wa.me/'+d+'" target="_blank" rel="noopener" title="WhatsApp" onclick="event.stopPropagation()">💬<span> WhatsApp</span></a></span>';
+};
+
+/* ── Relances : badge sur un lead ── */
+function jours(dateIso){ return Math.round((new Date(aujourdhui())-new Date(dateIso))/864e5); }
+window.badgeRelance = function(l){
+  let h = '';
+  if(l.dateRelance && !['Converti','Perdu'].includes(l.statut)){
+    const retard = jours(l.dateRelance);
+    const txt = retard>0 ? 'Relance en retard ('+retard+' j)' : (retard===0 ? "Relance aujourd'hui" : 'Relance le '+new Date(l.dateRelance).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}));
+    h += '<span class="v2-rel'+(retard>=0?' late':'')+'">📆 '+E(l.prochaineAction||'Relance')+' · '+txt+'</span>';
+  } else if(['Nouveau','Pris en charge'].includes(l.statut)){
+    const hrs = (Date.now()-new Date(l.updatedAt||l.createdAt).getTime())/36e5;
+    if(hrs>=24) h += '<span class="v2-rel late">⏱ '+Math.floor(hrs/24)+' j sans suite</span>';
+  }
+  if(l.motifPerte && l.statut==='Perdu') h += '<span class="v2-rel">Motif : '+E(l.motifPerte)+'</span>';
+  return h;
+};
+
+/* ── Tableaux → cartes (téléphone) ── */
+const TABLES = ['tLeads','tListe','tProspects','tPromesses','tPlanning','dashRecents','dashParCommercial','tEquipeProsp'];
+function etiqueter(t){
+  if(!t) return;
+  t.classList.add('cartes');
+  const ths = Array.from(t.querySelectorAll('thead th')).map(th=>th.textContent.trim());
+  t.querySelectorAll('tbody tr').forEach(tr=>{
+    Array.from(tr.children).forEach((td,i)=>{ if(td.tagName==='TD') td.setAttribute('data-label', ths[i]||''); });
+  });
+}
+function surveillerTableaux(){
+  const obs = new MutationObserver(muts=>{ const vus=new Set(); muts.forEach(m=>{ const t=m.target.closest&&m.target.closest('table'); if(t&&TABLES.includes(t.id)) vus.add(t); if(m.target.tagName==='TABLE'&&TABLES.includes(m.target.id)) vus.add(m.target); }); vus.forEach(etiqueter); });
+  TABLES.forEach(id=>{ const t=$(id); if(t){ etiqueter(t); obs.observe(t,{childList:true,subtree:true}); } });
+}
+
+/* ── Claviers adaptés ── */
+function claviers(){
+  document.querySelectorAll('input[id*="tel" i], input[id*="Tel"], #p_contact, #pf_tel').forEach(i=>{ if(!i.closest('#loginScreen')){ i.setAttribute('inputmode','tel'); i.setAttribute('autocomplete','off'); } });
+  ['f_cni','f_conjointCni','f_repLegalCni'].forEach(id=>{ const i=$(id); if(i){ i.setAttribute('autocapitalize','characters'); i.setAttribute('autocomplete','off'); } });
+}
+
+/* ── Rapport du jour : copie sur le téléphone + envoi automatique ── */
+const PREFIXE = 'batir_rapport_';
+const cle = d => PREFIXE + (U() && U().username) + '_' + d;
+function lireCache(d){ try{ return JSON.parse(localStorage.getItem(cle(d))||'null'); }catch(e){ return null; } }
+function ecrireCache(d, prospects, sync){ try{ localStorage.setItem(cle(d), JSON.stringify({prospects:prospects, sync:sync, ts:Date.now()})); }catch(e){} }
+const dateRap = () => ($('rapportDate') && $('rapportDate').value) || aujourdhui();
+let chargeEchec = null;     // date dont le chargement a échoué sans copie locale : on fusionne avant d'envoyer
+let minuteur = null;
+
+function cleProspect(p){ return [p.nom,p.contact,p.heure,p.type].join('|'); }
+function fusion(serveur, local){
+  const vus = new Set(local.map(cleProspect));
+  return local.concat(serveur.filter(p=>!vus.has(cleProspect(p))));
+}
+function enAttente(){
+  let n = 0; const pre = PREFIXE + (U() && U().username) + '_';
+  for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(pre)){ try{ if(JSON.parse(localStorage.getItem(k)).sync===false) n++; }catch(e){} } }
+  return n;
+}
+function bandeau(etat){
+  const el = $('v2Sync'); if(!el) return;
+  const n = enAttente();
+  if(etat==='err' || n>0){ el.className='v2-sync '+(navigator.onLine?'err':'att'); el.textContent = navigator.onLine ? '⚠️ Rapport pas encore envoyé : nouvel essai automatique. Vos saisies sont gardées sur ce téléphone.' : '📵 Hors connexion : vos saisies sont gardées sur ce téléphone et partiront dès que le réseau revient.'; }
+  else { el.className='v2-sync ok'; el.textContent='✅ Rapport enregistré'; }
+}
+async function pousser(d){
+  const c = lireCache(d); if(!c) return true;
+  try{
+    let liste = c.prospects||[];
+    if(chargeEchec===d){
+      const data = await apiFetch('/prospection/rapports?scope=own&date='+encodeURIComponent(d));
+      const s = (data.rapports||[]).find(r=>r.date===d);
+      if(s) liste = fusion(s.prospects||[], liste);
+    }
+    await apiFetch('/prospection/rapports', { method:'POST', body: JSON.stringify({ date:d, callEffectue: liste.some(p=>p.type==='Téléphonique'), prospects: liste }) });
+    ecrireCache(d, liste, true);
+    if(chargeEchec===d) chargeEchec = null;
+    if(dateRap()===d){ _prospectsJour = liste; if($('tProspects')){ renderProspectsTable(); renderRapportStats(); } }
+    bandeau(); return true;
+  }catch(e){ bandeau('err'); return false; }
+}
+async function pousserTout(){
+  if(!U() || !authToken) return;
+  const pre = PREFIXE + U().username + '_';
+  for(let i=0;i<localStorage.length;i++){
+    const k = localStorage.key(i);
+    if(k && k.startsWith(pre)){ try{ if(JSON.parse(localStorage.getItem(k)).sync===false) await pousser(k.slice(pre.length)); }catch(e){} }
+  }
+  const h = $('v2Hors'); if(h) h.style.display = navigator.onLine ? 'none' : 'block';
+}
+function modifie(d){
+  ecrireCache(d, _prospectsJour, false); bandeau();
+  clearTimeout(minuteur); minuteur = setTimeout(()=>pousser(d), 600);
+}
+window.chargerRapportJour = async function(){
+  const d = dateRap();
+  const cache = lireCache(d);
+  let serveur = null, ok = true;
+  try{
+    const data = await apiFetch('/prospection/rapports?scope=own&date='+encodeURIComponent(d));
+    PROSP.rapportsOwn = data.rapports||[]; serveur = PROSP.rapportsOwn.find(r=>r.date===d)||null;
+  }catch(e){ ok = false; PROSP.rapportsOwn = []; }
+  if(cache && cache.sync===false){ _prospectsJour = cache.prospects||[]; pousser(d); }
+  else if(ok){ _prospectsJour = serveur ? JSON.parse(JSON.stringify(serveur.prospects||[])) : []; ecrireCache(d,_prospectsJour,true); chargeEchec = null; }
+  else if(cache){ _prospectsJour = cache.prospects||[]; toast('Hors connexion : rapport affiché depuis ce téléphone.','warning'); }
+  else { _prospectsJour = []; chargeEchec = d; toast("Hors connexion : le rapport du serveur n'a pas pu être chargé. Vos nouvelles saisies seront ajoutées au rapport existant dès le retour du réseau.",'warning',6000); }
+  if($('tProspects')){ renderProspectsTable(); renderRapportStats(); }
+  window._v2Date = d;
+  bandeau();
+};
+const ajouter0 = window.ajouterProspect;
+window.ajouterProspect = function(){ const n=_prospectsJour.length; ajouter0(); if(_prospectsJour.length>n) modifie(dateRap()); };
+const suppr0 = window.supprimerProspectListe;
+window.supprimerProspectListe = function(i){ suppr0(i); modifie(dateRap()); };
+window.saveRapportJour = async function(){
+  const d = dateRap(); ecrireCache(d,_prospectsJour,false);
+  const ok = await pousser(d);
+  toast(ok ? '✅ Rapport du jour enregistré.' : 'Pas de réseau : rapport gardé sur ce téléphone, envoi automatique dès que possible.', ok?'success':'warning');
+};
+
+/* ── Prospect rapide ── */
+function choix(idGroupe){ const b = document.querySelector('#'+idGroupe+' .on'); return b ? b.getAttribute('data-v') : ''; }
+function brancherChips(idGroupe, multi){
+  const g = $(idGroupe); if(!g) return;
+  g.addEventListener('click', ev=>{
+    const b = ev.target.closest('.v2-chip'); if(!b) return;
+    if(multi==='toggle'){ const was=b.classList.contains('on'); g.querySelectorAll('.v2-chip').forEach(x=>x.classList.remove('on')); if(!was) b.classList.add('on'); }
+    else { g.querySelectorAll('.v2-chip').forEach(x=>x.classList.remove('on')); b.classList.add('on'); }
+    if(idGroupe==='q_res') $('q_interetWrap').style.display = (choix('q_res')==='interesse') ? 'block' : 'none';
+  });
+}
+window.v2OuvrirRapide = function(){
+  ['q_nom','q_tel','q_note','q_delai'].forEach(id=>$(id).value='');
+  $('q_prom').checked=false; $('q_delai').style.display='none';
+  document.querySelectorAll('#q_res .v2-chip').forEach((b,i)=>b.classList.toggle('on',i===0));
+  document.querySelectorAll('#q_type .v2-chip').forEach((b,i)=>b.classList.toggle('on',i===0));
+  document.querySelectorAll('#q_int .v2-chip').forEach(b=>b.classList.remove('on'));
+  $('q_interetWrap').style.display='block';
+  ouvrir('mQuick'); setTimeout(()=>$('q_nom').focus(),150);
+};
+window.v2EnregistrerRapide = async function(suivant){
+  const nom = nettoyer($('q_nom').value), tel = nettoyer($('q_tel').value);
+  if(!nom){ toast('Le nom est obligatoire.','danger'); return; }
+  if(numIntl(tel).length < 11){ toast('Le numéro de téléphone semble incomplet.','danger'); return; }
+  const res = choix('q_res'), note = nettoyer($('q_note').value);
+  const prom = res==='interesse' && $('q_prom').checked;
+  if(prom && !$('q_delai').value){ toast('Indiquez la date prévue de la promesse.','danger'); return; }
+  const d = aujourdhui();
+  if($('rapportDate')) $('rapportDate').value = d;
+  if(window._v2Date!==d || chargeEchec===d) await window.chargerRapportJour();
+  const libelle = res==='interesse' ? 'Intéressé' : (res==='norep' ? 'Pas de réponse' : 'Pas intéressé');
+  _prospectsJour.push({
+    nom:nom, contact:tel, type: choix('q_type')||'Téléphonique', heure: new Date().toTimeString().slice(0,5),
+    resume: (libelle + (note?' — '+note:'') + ' (saisie rapide)'),
+    aRepondu: res==='norep' ? 'non' : 'oui',
+    interet: res==='interesse' ? (choix('q_int')||'Plusieurs') : 'Aucun',
+    objection: res==='non' ? (note||'Pas intéressé') : '', promesseSouscription: prom?'oui':'non',
+    delaiPrevu: prom ? $('q_delai').value : '', observations: ''
+  });
+  modifie(d);
+  if($('tProspects')){ renderProspectsTable(); renderRapportStats(); }
+  toast('✅ '+nom+' ajouté au rapport du jour.','success');
+  if(suivant){ window.v2OuvrirRapide(); } else { fermer('mQuick'); }
+  if($('page-aujourdhui').classList.contains('active')) v2Rafraichir(true);
+};
+
+/* ── Relances sur les leads ── */
+function plusJours(n){ const d=new Date(); d.setDate(d.getDate()+n); return ymd(d); }
+window.v2OuvrirRelance = function(id){
+  const l = LEADS.find(x=>x.id===id); if(!l) return;
+  $('rel_id').value = id; $('rel_titre').textContent = '📆 Relance — '+l.nom;
+  $('rel_action').value = l.prochaineAction && Array.from($('rel_action').options).some(o=>o.value===l.prochaineAction) ? l.prochaineAction : 'Rappeler';
+  $('rel_date').value = l.dateRelance || plusJours(1);
+  document.querySelectorAll('#rel_rapide .v2-chip').forEach(b=>b.classList.toggle('on', plusJours(+b.getAttribute('data-j'))===$('rel_date').value));
+  ouvrir('mRelance');
+};
+async function majLead(id, champs, msg){
+  try{
+    await apiFetch('/leads/'+encodeURIComponent(id), { method:'PUT', body: JSON.stringify(champs) });
+    const l = LEADS.find(x=>x.id===id); if(l) Object.assign(l, champs);
+    if(msg) toast(msg,'success');
+    if(typeof renderLeads==='function' && $('page-leads').classList.contains('active')) renderLeads();
+    if($('page-aujourdhui').classList.contains('active')) v2Rendu();
+    if(typeof majLeadsBadge==='function') majLeadsBadge();
+    return true;
+  }catch(e){ toast(e.message||'Erreur.','danger'); return false; }
+}
+window.v2EnregistrerRelance = async function(){
+  const id=$('rel_id').value, date=$('rel_date').value;
+  if(!date){ toast('Choisissez une date.','danger'); return; }
+  if(await majLead(id,{ dateRelance:date, prochaineAction:$('rel_action').value },'📆 Relance enregistrée.')) fermer('mRelance');
+};
+window.v2EnleverRelance = async function(){
+  if(await majLead($('rel_id').value,{ dateRelance:'', prochaineAction:'' },'Relance retirée.')) fermer('mRelance');
+};
+const statut0 = window.changerStatutLead;
+window.changerStatutLead = async function(id, statut){
+  if(statut==='Perdu'){
+    const motif = prompt('Motif (prix trop élevé, pas intéressé, injoignable, déjà acheté, autre) :','');
+    if(motif===null){ if(typeof renderLeads==='function') renderLeads(); return; }
+    await majLead(id,{ statut:statut, motifPerte:nettoyer(motif).slice(0,100) },'Statut mis à jour : Perdu');
+    return;
+  }
+  return statut0(id, statut);
+};
+window.v2Contacte = async function(id){ await majLead(id,{ statut:'Contacté' },'✅ Lead marqué comme contacté.'); };
+
+/* ── Page Aujourd'hui ── */
+let promesses = [], rapportJour = null;
+function ageTxt(l){ const h=(Date.now()-new Date(l.createdAt).getTime())/36e5; return h<1?'à l’instant':(h<24?'il y a '+Math.floor(h)+' h':'il y a '+Math.floor(h/24)+' j'); }
+function v2Rendu(){
+  const u = U(); if(!u) return;
+  const chef = ['dir_commercial','admin'].includes(u.role), moi = u.agentName;
+  $('v2Hello').textContent = 'Bonjour '+(u.fullName||u.agentName||u.username)+' 👋';
+  $('v2Date').textContent = new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  // rapport
+  const n = rapportJour ? (rapportJour.prospects||[]).length : (lireCache(aujourdhui())?(lireCache(aujourdhui()).prospects||[]).length:0);
+  const prom = rapportJour ? (rapportJour.prospects||[]).filter(p=>p.promesseSouscription==='oui').length : 0;
+  $('v2Rapport').innerHTML = n ? '<div style="font-size:15px"><b>'+n+'</b> prospect(s) contacté(s) aujourd’hui'+(prom?' · 🤝 <b>'+prom+'</b> promesse(s)':'')+'.</div><div class="form-hint" style="margin-top:4px">Chaque ajout est enregistré automatiquement.</div>'
+    : '<div class="v2-vide">⚠️ Aucun prospect dans votre rapport aujourd’hui. Touchez <b>＋ Prospect rapide</b> après chaque appel ou visite.</div>';
+  // leads
+  const actifs = LEADS.filter(l=>!['Converti','Perdu'].includes(l.statut));
+  const miens = chef ? actifs.filter(l=>l.prisEnChargePar===moi) : actifs;
+  const today = aujourdhui();
+  const dus = miens.filter(l=>l.dateRelance && l.dateRelance<=today);
+  const neufs = miens.filter(l=>!l.dateRelance && ['Nouveau','Pris en charge'].includes(l.statut));
+  const liste = dus.sort((a,b)=>a.dateRelance<b.dateRelance?-1:1).concat(neufs.sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt))).slice(0,8);
+  let h = '';
+  if(chef){ const na = LEADS.filter(l=>!l.prisEnChargePar && !['Converti','Perdu'].includes(l.statut)).length; if(na) h += '<div class="v2-item"><div><div class="nm" style="color:#a32d2d">⚠ '+na+' lead(s) non attribué(s)</div><div class="sub">À répartir entre les commerciaux</div></div><button class="v2-mini" onclick="goTab(\'leads\',document.getElementById(\'navLeads\'))">Attribuer</button></div>'; }
+  h += liste.map(l=>'<div class="v2-item"><div><div class="nm">'+E(l.nom)+'</div><div class="sub">'+E(l.statut)+' · reçu '+ageTxt(l)+(l.typesLogement&&l.typesLogement.length?' · '+E(l.typesLogement.join(', ')):'')+'</div><div>'+window.badgeRelance(l)+'</div></div>'+
+    '<div class="v2-act">'+window.boutonsContact(l.whatsapp||l.contact)+'<button class="v2-mini" onclick="v2Contacte(\''+l.id+'\')">✓ Contacté</button><button class="v2-mini" onclick="v2OuvrirRelance(\''+l.id+'\')">📆 Relance</button></div></div>').join('');
+  $('v2Leads').innerHTML = h || '<div class="v2-vide">Aucun lead à traiter. 👍</div>';
+  // promesses
+  const lim = plusJours(2);
+  const pr = promesses.filter(x=>x.p.delaiPrevu && x.p.delaiPrevu<=lim).sort((a,b)=>a.p.delaiPrevu<b.p.delaiPrevu?-1:1).slice(0,8);
+  $('v2Promesses').innerHTML = pr.length ? pr.map(x=>{ const r=jours(x.p.delaiPrevu); return '<div class="v2-item"><div><div class="nm">'+E(x.p.nom)+'</div><div class="sub">'+(x.p.interet&&x.p.interet!=='Aucun'?E(x.p.interet)+' · ':'')+'promesse pour le '+new Date(x.p.delaiPrevu).toLocaleDateString('fr-FR')+'</div><div>'+(r>0?'<span class="v2-rel late">⏰ Délai dépassé ('+r+' j)</span>':(r===0?'<span class="v2-rel late">Échéance aujourd’hui</span>':'<span class="v2-rel">Échéance bientôt</span>'))+'</div></div><div class="v2-act">'+window.boutonsContact(x.p.contact)+'</div></div>'; }).join('')
+    : '<div class="v2-vide">Aucune promesse à relancer dans les 2 prochains jours.</div>';
+}
+window.v2Rafraichir = async function(silencieux){
+  if(!U()) return;
+  v2Rendu();
+  // Appels directs : en cas de coupure réseau, on garde les listes déjà affichées (au lieu de les vider)
+  const [lr, rap] = await Promise.allSettled([ apiFetch('/leads'), apiFetch('/prospection/rapports?scope=own') ]);
+  if(lr.status==='fulfilled') LEADS = lr.value.leads||[];
+  if(typeof majLeadsBadge==='function') try{ majLeadsBadge(); }catch(e){}
+  if(rap.status==='fulfilled'){
+    const rs = rap.value.rapports||[]; promesses = [];
+    rs.forEach(r=>(r.prospects||[]).forEach(p=>{ if(p.promesseSouscription==='oui') promesses.push({ date:r.date, p:p }); }));
+    rapportJour = rs.find(r=>r.date===aujourdhui())||null;
+  }
+  v2Rendu();
+};
+window.v2NouveauClient = function(){ goTab('nouveau', document.querySelector('.nav-tab[onclick*="\'nouveau\'"]')); };
+window.v2AllerRapport = function(){ goTab('prospection', document.querySelector('.nav-tab[onclick*="\'prospection\'"]')); setTimeout(()=>prospGoSub('rapport'),0); };
+
+/* ── goTab : ajoute la page Aujourd'hui ── */
+const goTab0 = window.goTab;
+window.goTab = function(id, btn){
+  goTab0(id, btn);
+  if(id==='aujourdhui') v2Rafraichir();
+  try{ sessionStorage.setItem('batir_dernier_onglet', id); }catch(e){}
+};
+
+/* ── Démarrage (appelé par startApp) ── */
+let demarre = false;
+const logout0 = window.logout;
+window.logout = function(){ document.body.classList.remove('v2-app'); logout0(); };
+window.v2Demarrer = function(){
+  document.body.classList.add('v2-app');
+  claviers(); surveillerTableaux();
+  if(!demarre){
+    demarre = true;
+    brancherChips('q_res'); brancherChips('q_type'); brancherChips('q_int','toggle'); brancherChips('rel_rapide');
+    $('q_prom').addEventListener('change', ()=>{ $('q_delai').style.display = $('q_prom').checked?'block':'none'; });
+    $('rel_rapide').addEventListener('click', ev=>{ const b=ev.target.closest('.v2-chip'); if(b) $('rel_date').value = plusJours(+b.getAttribute('data-j')); });
+    window.addEventListener('online', pousserTout); window.addEventListener('offline', pousserTout);
+    setInterval(pousserTout, 60000);
+  }
+  // le bandeau "rapport enregistré" est placé dans la carte du rapport
+  const btn = document.querySelector('#prospSub-rapport button[onclick="ouvrirAjoutProspect()"]');
+  if(btn && !$('v2Sync')){ const d=document.createElement('div'); d.id='v2Sync'; d.className='v2-sync'; btn.parentNode.insertBefore(d, btn); }
+  pousserTout();
+  // page d'accueil : Aujourd'hui
+  const tab = $('navAuj'); if(tab) goTab('aujourdhui', tab);
+};
+})();
+
+</script>
+<script>
+if("serviceWorker" in navigator && location.protocol==="https:"){ window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
+</script>
 </body>
 </html>
