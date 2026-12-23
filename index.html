@@ -6667,12 +6667,48 @@ if("serviceWorker" in navigator && location.protocol==="https:"){ window.addEven
     v3FermerPlan();
   }
 
+  /* Achat groupé : la sélection du plan devient appartement principal (si le dossier n'en a pas) + suppléments */
+  function choisirGroupe(apptList, nouveauDossier){
+    var liste = [], vus = {};
+    for(var i=0;i<apptList.length;i++){
+      var a = trouver(apptList[i]);
+      if(!a || a.statut !== 'DISPONIBLE' || vus[a.id]) continue;
+      vus[a.id] = 1; liste.push(a);
+    }
+    if(!liste.length){ toast('Aucun appartement disponible dans la sélection.', 'danger'); envoyer(); return; }
+    if(nouveauDossier){
+      if(_editId){ toast('Termine ou annule d\'abord la modification du dossier en cours.', 'warning'); return; }
+      goTab('nouveau', document.querySelector('.nav-tab[onclick*="\'nouveau\'"]'));
+    }
+    var dejaSupp = {};
+    _apptsSupp.forEach(function(x){ dejaSupp[String(x.stockId)] = 1; });
+    var idPrincipal = document.getElementById('f_stockId').value;
+    var aAjouter = liste.filter(function(a){ return !dejaSupp[String(a.id)] && String(a.id) !== String(idPrincipal); });
+    if(!aAjouter.length){ toast('Ces appartements font déjà partie du dossier.', 'warning'); return; }
+    var supp = aAjouter;
+    if(!idPrincipal){
+      var p0 = aAjouter[0];
+      document.getElementById('f_type').value = p0.type;
+      typeChange();
+      _stockDispo = [p0];
+      choisirAppartement(p0.id);
+      supp = aAjouter.slice(1);
+    }
+    supp.forEach(function(a){
+      _apptsSupp.push({ stockId:a.id, ilot:a.ilot, bat:a.bat, etage:a.etage, porte:a.appt, type:a.type, surface:a.superf, prix:a.prix });
+    });
+    renderApptsSupp(); majOffre65Groupe(); calcFinancier(); updateRecap();
+    v3FermerPlan();
+    toast('✅ ' + aAjouter.length + ' appartement' + (aAjouter.length>1?'s':'') + ' ajouté' + (aAjouter.length>1?'s':'') + ' au dossier (achat groupé).', 'success');
+  }
+
   window.addEventListener('message', function(e){
     if(e.origin !== location.origin || !_frame || e.source !== _frame.contentWindow) return;
     var d = e.data || {};
     if(d.type === 'cse-plan-pret') envoyer();
     else if(d.type === 'cse-choix') choisir(d.appt, false);
     else if(d.type === 'cse-dossier') choisir(d.appt, true);
+    else if(d.type === 'cse-groupe') choisirGroupe(d.apparts || [], !!d.dossier);
   });
 
   window.v3OuvrirPlan = function(mode){
