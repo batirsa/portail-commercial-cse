@@ -1279,6 +1279,20 @@ let _genClientId = null;
 // ─────────────────────────────────────────────────────────────────
 // AUTHENTIFICATION & APPELS API
 // ─────────────────────────────────────────────────────────────────
+// Sécurité : neutralise les caractères qui permettent d'injecter du code HTML
+// (< > ") dans tous les textes reçus du serveur, sauf les pièces jointes en
+// base64 (data:). Filet de sécurité en plus de l'échappement à l'affichage et
+// du nettoyage fait par le serveur à l'enregistrement.
+function neutraliserTextes(v){
+  if(typeof v === 'string'){
+    if(v.startsWith('data:')) return v;
+    return v.replace(/</g,'\uFF1C').replace(/>/g,'\uFF1E').replace(/"/g,"\u201D");
+  }
+  if(Array.isArray(v)){ for(let i=0;i<v.length;i++) v[i] = neutraliserTextes(v[i]); return v; }
+  if(v && typeof v === 'object'){ for(const k of Object.keys(v)) v[k] = neutraliserTextes(v[k]); return v; }
+  return v;
+}
+
 async function apiFetch(path, options={}){
   const headers = Object.assign({}, options.headers||{});
   if(authToken) headers['Authorization'] = 'Bearer ' + authToken;
@@ -1298,8 +1312,11 @@ async function apiFetch(path, options={}){
   }
   let data = null;
   try{ data = await res.json(); }catch(e){ /* réponse vide */ }
+  data = neutraliserTextes(data);
   if(!res.ok){
-    throw new Error((data && data.error) || `Erreur serveur (${res.status})`);
+    const err = new Error((data && data.error) || `Erreur serveur (${res.status})`);
+    if(data){ err.code = data.code; err.peutConfirmer = data.peutConfirmer; }
+    throw err;
   }
   return data;
 }
@@ -2037,13 +2054,13 @@ function renderLeads(){
       return `<tr${nonAttribue&&chef?' style="background:#fffdf3"':''}>
         ${chef ? `<td><input type="checkbox" class="lead-cb" data-id="${l.id}" style="width:auto"${LEADS_SEL.has(l.id)?' checked':''} onchange="leadsToggleSel('${l.id}',this)"></td>` : ''}
         <td style="font-size:11px;white-space:nowrap">${date}</td>
-        <td><strong>${l.nom}</strong>${badgeLeadOffre(l)}</td>
-        <td style="font-size:12px">${l.profession||'—'}${l.employeur?' · '+l.employeur:''}</td>
-        <td style="font-size:12px">📞 ${l.contact}${l.whatsapp?'<br>💬 '+l.whatsapp:''}</td>
+        <td><strong>${vxEsc(l.nom)}</strong>${badgeLeadOffre(l)}</td>
+        <td style="font-size:12px">${vxEsc(l.profession||'—')}${l.employeur?' · '+vxEsc(l.employeur):''}</td>
+        <td style="font-size:12px">📞 ${vxEsc(l.contact)}${l.whatsapp?'<br>💬 '+vxEsc(l.whatsapp):''}</td>
         <td>${interesseBadge}</td>
         <td style="font-size:12px">${(l.typesLogement||[]).join(', ')||'—'}</td>
-        <td style="font-size:12px">${l.budget||'—'}</td>
-        <td style="font-size:12px">${l.modePaiement||'—'}</td>
+        <td style="font-size:12px">${vxEsc(l.budget||'—')}</td>
+        <td style="font-size:12px">${vxEsc(l.modePaiement||'—')}</td>
         <td style="font-size:12px">${l.dateVisiteSouhaitee?new Date(l.dateVisiteSouhaitee).toLocaleDateString('fr-FR'):'—'}</td>
         <td>
           <select onchange="changerStatutLead('${l.id}', this.value)" style="background:${statutBg[l.statut]};color:${statutColor[l.statut]};font-size:11px;font-weight:700;border:none;padding:4px 6px;border-radius:5px">
@@ -2058,12 +2075,12 @@ function renderLeads(){
             ${EQUIPE_COMMERCIALE.map(m=>`<option value="${m.agentName}">${m.agentName}</option>`).join('')}
           </select>` : ''}
           <button class="btn btn-sm btn-outline" onclick="toggleCompteRenduLead('${l.id}')" title="Compte rendu du contact">📝${l.compteRendu?' ✓':''}</button>
-          <button class="btn btn-sm btn-danger" onclick="supprimerLead('${l.id}')" title="Supprimer" style="margin-left:3px">🗑</button>
+          ${chef ? `<button class="btn btn-sm btn-danger" onclick="supprimerLead('${l.id}')" title="Supprimer" style="margin-left:3px">🗑</button>` : ''}
         </td>
       </tr>
       <tr id="crLeadRow_${l.id}" style="display:none"><td colspan="${nbCols}" style="background:#f7f8fa;padding:12px 16px">
-        <label style="font-size:11px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.3px">📝 Compte rendu — échange avec ${l.nom}</label>
-        <textarea id="crLeadTxt_${l.id}" rows="3" placeholder="Ce qui a été dit, résultat de l'échange, prochaine étape..." style="width:100%;margin-top:6px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit">${l.compteRendu||''}</textarea>
+        <label style="font-size:11px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.3px">📝 Compte rendu — échange avec ${vxEsc(l.nom)}</label>
+        <textarea id="crLeadTxt_${l.id}" rows="3" placeholder="Ce qui a été dit, résultat de l'échange, prochaine étape..." style="width:100%;margin-top:6px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit">${vxEsc(l.compteRendu||'')}</textarea>
         <button class="btn btn-sm btn-navy" style="margin-top:8px" onclick="sauvegarderCompteRenduLead('${l.id}')">💾 Enregistrer le compte rendu</button>
       </td></tr>`;
     }).join('') + '</tbody>';
@@ -2612,11 +2629,11 @@ function renderLeadsDashboard(leads){
           <table style="width:100%;font-size:12px">
             <thead><tr><th>Nom</th><th>Contact</th><th>Statut</th><th>Reçu le</th><th>Compte rendu</th></tr></thead>
             <tbody>${parComm[nom].map(l=>`<tr>
-              <td>${l.nom}${badgeLeadOffre(l)}</td>
-              <td>📞 ${l.contact}${l.whatsapp?'<br>💬 '+l.whatsapp:''}</td>
+              <td>${vxEsc(l.nom)}${badgeLeadOffre(l)}</td>
+              <td>📞 ${vxEsc(l.contact)}${l.whatsapp?'<br>💬 '+vxEsc(l.whatsapp):''}</td>
               <td>${l.statut||'—'}</td>
               <td>${l.createdAt ? new Date(l.createdAt).toLocaleDateString('fr-FR') : '—'}</td>
-              <td style="max-width:260px;white-space:pre-wrap;color:${l.compteRendu?'#333':'var(--gray)'}">${l.compteRendu || '—'}</td>
+              <td style="max-width:260px;white-space:pre-wrap;color:${l.compteRendu?'#333':'var(--gray)'}">${vxEsc(l.compteRendu || '—')}</td>
             </tr>`).join('')}</tbody>
           </table>
         </td></tr>
@@ -2644,7 +2661,7 @@ async function chargerRepartitionCommercial(){
     <tbody>${lignes.map(l=>{
       const pct = data.totalDossiers ? Math.round(l.dossiers/data.totalDossiers*100) : 0;
       return `<tr>
-        <td><strong>${l.nom}</strong></td>
+        <td><strong>${vxEsc(l.nom)}</strong></td>
         <td>${l.dossiers}</td>
         <td style="min-width:140px">
           <div style="display:flex;align-items:center;gap:8px">
@@ -3616,7 +3633,17 @@ async function sauvegarder(){
       if(idx>=0) DATA.clients[idx]=maj; else DATA.clients.push(maj);
       toast(`✅ Client "${nom}" mis à jour.`,'success');
     } else {
-      const { client: nouveau } = await apiFetch('/clients', { method:'POST', body: JSON.stringify(client) });
+      let reponse;
+      try{
+        reponse = await apiFetch('/clients', { method:'POST', body: JSON.stringify(client) });
+      }catch(e){
+        // Doublon détecté par le serveur (même téléphone ou même CNI)
+        if(e.code === 'DOUBLON' && e.peutConfirmer){
+          if(!confirm(e.message + "\n\nEnregistrer quand même ce nouveau dossier ?")) throw new Error('Enregistrement annulé : doublon possible.');
+          reponse = await apiFetch('/clients', { method:'POST', body: JSON.stringify(Object.assign({}, client, { confirmerDoublon:true })) });
+        } else { throw e; }
+      }
+      const { client: nouveau } = reponse;
       nouveau.id = nouveau.dossier;
       DATA.clients.unshift(nouveau);
       toast(`✅ Client "${nom}" enregistré (dossier ${nouveau.dossier}).`,'success');
@@ -4273,8 +4300,8 @@ function renderResumeHebdo(rapports, planning, leads, lundi){
             '<thead><tr style="color:var(--gray);text-align:left;border-bottom:1px solid #eee"><th style="padding:4px 6px">Nom</th><th style="padding:4px 6px">Contact</th><th style="padding:4px 6px">Statut</th><th style="padding:4px 6px">Compte rendu</th></tr></thead>'+
             '<tbody>'+parCommLeads[nom].liste.map(l=>
               '<tr style="border-bottom:1px solid #f2f2f2">'+
-                '<td style="padding:4px 6px"><strong>'+l.nom+'</strong>'+badgeLeadOffre(l)+'</td>'+
-                '<td style="padding:4px 6px;white-space:nowrap">📞 '+l.contact+(l.whatsapp?'<br>💬 '+l.whatsapp:'')+'</td>'+
+                '<td style="padding:4px 6px"><strong>'+vxEsc(l.nom)+'</strong>'+badgeLeadOffre(l)+'</td>'+
+                '<td style="padding:4px 6px;white-space:nowrap">📞 '+vxEsc(l.contact)+(l.whatsapp?'<br>💬 '+vxEsc(l.whatsapp):'')+'</td>'+
                 '<td style="padding:4px 6px">'+(l.statut||'—')+'</td>'+
                 '<td style="padding:4px 6px;white-space:pre-wrap;color:'+(l.compteRendu?'#333':'var(--gray)')+'">'+(l.compteRendu||'—')+'</td>'+
               '</tr>'
