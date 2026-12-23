@@ -6640,7 +6640,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){ window.addEven
     try{ _stock = await chargerStock(); }
     catch(e){ toast((e && e.message) || 'Impossible de charger le stock.', 'danger'); return; }
     var typeFiltre = (_mode === 'choix') ? (document.getElementById('f_type').value || '') : '';
-    var liste = _stock.map(function(a){ return { appt:a.appt, statut:a.statut, prix:a.prix }; });
+    var liste = _stock.map(function(a){ return { appt:a.appt, statut:a.statut, prix:a.prix, ilot:a.ilot, bat:a.bat, etage:a.etage, type:a.type, superf:a.superf, orient:a.orient, position:a.position }; });
     _frame.contentWindow.postMessage({ type:'cse-stock', action:_mode, stock:liste, partiel:_partiel, typeFiltre:typeFiltre }, location.origin);
   }
 
