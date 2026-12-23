@@ -241,6 +241,19 @@ textarea{resize:vertical;min-height:70px}
 }
 .form-label{display:block;font-size:12px;font-weight:700;color:var(--navy);margin-bottom:4px}
 #navAuj{order:-1}
+
+/* ══ VAGUE 3 : plan de masse intégré ══ */
+#mPlan .modal{max-width:1200px;width:97vw}
+#mPlan .modal-body{padding:0}
+#v3PlanWrap{height:76vh;min-height:420px}
+#v3PlanTab{height:78vh;min-height:460px}
+#v3PlanWrap iframe,#v3PlanTab iframe{width:100%;height:100%;border:0;display:block}
+.v3-vide{padding:24px;text-align:center;color:var(--gray)}
+@media(max-width:700px){
+  #mPlan .modal{width:100vw;max-width:100vw;border-radius:0}
+  #v3PlanWrap{height:80vh}
+  #v3PlanTab{height:80vh}
+}
 </style>
 </head>
 <body>
@@ -300,6 +313,7 @@ textarea{resize:vertical;min-height:70px}
   <button class="nav-tab" id="navStock" onclick="goTab('stock',this)" style="display:none">🏢 Stock</button>
   <button class="nav-tab" id="navAdmin" onclick="goTab('admin',this)" style="display:none">🔐 Administration</button>
   <button class="nav-tab" id="navAuj" onclick="goTab('aujourdhui',this)">🏠 Aujourd'hui</button>
+  <button class="nav-tab" id="navPlan" onclick="goTab('plan',this)">🗺️ Plan de masse</button>
 </div>
 
 <div id="v2Hors">📵 Hors connexion — vos saisies sont gardées sur ce téléphone</div>
@@ -323,6 +337,12 @@ textarea{resize:vertical;min-height:70px}
   <div class="card" style="margin-bottom:14px"><div class="card-header"><div class="card-title">📝 Mon rapport du jour</div></div><div class="card-body" id="v2Rapport"><div class="v2-vide">Chargement…</div></div></div>
   <div class="card" style="margin-bottom:14px"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center"><div class="card-title">📢 Leads à traiter</div><button class="v2-mini" onclick="goTab('leads',document.getElementById('navLeads'))">Voir tout</button></div><div class="card-body" id="v2Leads"><div class="v2-vide">Chargement…</div></div></div>
   <div class="card" style="margin-bottom:14px"><div class="card-header"><div class="card-title">🤝 Promesses à relancer</div></div><div class="card-body" id="v2Promesses"><div class="v2-vide">Chargement…</div></div></div>
+</div>
+
+<!-- ══ VAGUE 3 : onglet Plan de masse ══ -->
+<div class="page" id="page-plan">
+  <div class="card"><div class="card-header"><div class="card-title">🗺️ Plan de masse — disponibilités et prix</div></div>
+  <div class="card-body" style="padding:0"><div id="v3PlanTab"></div></div></div>
 </div>
 
 <div class="page" id="page-dashboard">
@@ -510,7 +530,8 @@ textarea{resize:vertical;min-height:70px}
           </div>
           <div id="apptNonChoisi" style="margin-top:12px">
             <button type="button" class="btn btn-navy" id="btnChoisirAppt" onclick="ouvrirStockPicker()" disabled>🏢 Choisir un appartement disponible</button>
-            <div class="form-hint" style="margin-top:6px">Sélectionnez d'abord un type ci-dessus, puis choisissez un appartement dans le stock réellement disponible.</div>
+            <button type="button" class="btn btn-outline" id="btnPlanAppt" onclick="v3OuvrirPlan()" style="margin-left:8px">🗺️ Choisir sur le plan</button>
+            <div class="form-hint" style="margin-top:6px">Sélectionnez d'abord un type ci-dessus, puis choisissez un appartement dans le stock réellement disponible. Vous pouvez aussi le choisir directement sur le plan de masse (le type se règle tout seul).</div>
           </div>
           <div id="apptChoisi" style="display:none;margin-top:12px;background:#e8f0f7;border:1.5px solid #00294d;border-radius:8px;padding:12px 16px">
             <div style="display:flex;justify-content:space-between;align-items:center">
@@ -518,7 +539,7 @@ textarea{resize:vertical;min-height:70px}
                 <div style="font-weight:800;color:#00294d;font-size:14px" id="apptChoisiTitre">—</div>
                 <div style="font-size:12px;color:#555;margin-top:2px" id="apptChoisiDetail">—</div>
               </div>
-              <button type="button" class="btn btn-outline btn-sm" onclick="ouvrirStockPicker()">✏️ Changer</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" onclick="ouvrirStockPicker()">✏️ Changer</button><button type="button" class="btn btn-outline btn-sm" onclick="v3OuvrirPlan()">🗺️ Sur le plan</button></div>
             </div>
           </div>
           <input type="hidden" id="f_stockId">
@@ -6564,6 +6585,112 @@ window.v2Demarrer = function(){
 </script>
 <script>
 if("serviceWorker" in navigator && location.protocol==="https:"){ window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
+</script>
+
+<!-- ══ VAGUE 3 : choisir un appartement sur le plan ══ -->
+<div class="modal-overlay" id="mPlan"><div class="modal">
+  <div class="modal-header"><div style="font-weight:800">🗺️ Choisir sur le plan de masse</div><button class="modal-close" onclick="v3FermerPlan()">×</button></div>
+  <div class="modal-body"><div id="v3PlanWrap"></div></div>
+</div></div>
+
+<script>
+/* ══ VAGUE 3 : plan de masse dans le portail ══
+   Le plan (dépôt plan-masse-cse) s'ouvre dans une iframe de la même origine.
+   Le portail lui envoie les statuts et les prix (données authentifiées) ;
+   le plan renvoie l'appartement choisi. La page publique du plan ne reçoit jamais de prix. */
+(function(){
+  var PLAN_URL = '../plan-masse-cse/?portail=1';
+  var _frame = null, _mode = 'choix', _stock = [], _partiel = false, _timer = null;
+
+  function wrapDe(mode){ return document.getElementById(mode === 'choix' ? 'v3PlanWrap' : 'v3PlanTab'); }
+
+  function monter(mode){
+    var cont = wrapDe(mode);
+    if(!cont) return;
+    if(currentProjet !== 'CSE'){
+      cont.innerHTML = '<div class="v3-vide">Le plan de masse n\'est disponible que pour la Cité Sainte-Élisabeth.</div>';
+      _frame = null; return;
+    }
+    _mode = mode;
+    cont.innerHTML = '';
+    var f = document.createElement('iframe');
+    f.title = 'Plan de masse'; f.src = PLAN_URL;
+    cont.appendChild(f); _frame = f;
+    clearInterval(_timer);
+    _timer = setInterval(function(){ if(_frame && document.body.contains(_frame) && !document.hidden) envoyer(); }, 60000);
+  }
+  function demonter(mode){
+    var cont = wrapDe(mode); if(cont) cont.innerHTML = '';
+    if(_frame && !document.body.contains(_frame)){ _frame = null; clearInterval(_timer); }
+  }
+
+  async function chargerStock(){
+    var p = encodeURIComponent(currentProjet);
+    try{
+      var d = await apiFetch('/stock?projet=' + p);
+      _partiel = false; return d.stock || [];
+    }catch(e1){
+      // Le profil n'a peut-être pas le droit de lister tout le stock : on se rabat sur les disponibles.
+      var d2 = await apiFetch('/stock?statut=DISPONIBLE&projet=' + p);
+      _partiel = true; return d2.stock || [];
+    }
+  }
+  async function envoyer(){
+    if(!_frame || !_frame.contentWindow) return;
+    try{ _stock = await chargerStock(); }
+    catch(e){ toast((e && e.message) || 'Impossible de charger le stock.', 'danger'); return; }
+    var typeFiltre = (_mode === 'choix') ? (document.getElementById('f_type').value || '') : '';
+    var liste = _stock.map(function(a){ return { appt:a.appt, statut:a.statut, prix:a.prix }; });
+    _frame.contentWindow.postMessage({ type:'cse-stock', action:_mode, stock:liste, partiel:_partiel, typeFiltre:typeFiltre }, location.origin);
+  }
+
+  function trouver(appt){
+    var k = String(appt);
+    return _stock.find(function(a){ return String(a.appt).padStart(3,'0') === k; });
+  }
+  function choisir(appt, nouveauDossier){
+    var a = trouver(appt);
+    if(!a){ toast('Appartement introuvable.', 'danger'); return; }
+    if(a.statut !== 'DISPONIBLE'){ toast('Cet appartement n\'est plus disponible.', 'danger'); envoyer(); return; }
+    if(_apptsSupp.some(function(x){ return String(x.stockId) === String(a.id); })){
+      toast('Cet appartement fait déjà partie de l\'achat groupé de ce dossier.', 'warning'); return;
+    }
+    if(nouveauDossier){
+      if(_editId){ toast('Termine ou annule d\'abord la modification du dossier en cours.', 'warning'); return; }
+      goTab('nouveau', document.querySelector('.nav-tab[onclick*="\'nouveau\'"]'));
+    }
+    // Même enchaînement que le choix dans la liste : type, puis appartement.
+    document.getElementById('f_type').value = a.type;
+    typeChange();
+    _stockDispo = [a];
+    choisirAppartement(a.id);
+    v3FermerPlan();
+  }
+
+  window.addEventListener('message', function(e){
+    if(e.origin !== location.origin || !_frame || e.source !== _frame.contentWindow) return;
+    var d = e.data || {};
+    if(d.type === 'cse-plan-pret') envoyer();
+    else if(d.type === 'cse-choix') choisir(d.appt, false);
+    else if(d.type === 'cse-dossier') choisir(d.appt, true);
+  });
+
+  window.v3OuvrirPlan = function(mode){
+    if(currentProjet !== 'CSE'){ toast('Le plan de masse n\'est disponible que pour la Cité Sainte-Élisabeth.', 'warning'); return; }
+    monter('choix'); ouvrir('mPlan');
+  };
+  window.v3FermerPlan = function(){
+    fermer('mPlan'); demonter('choix');
+  };
+
+  /* ── goTab : monte le plan dans l'onglet Plan, le retire en le quittant ── */
+  var goTab1 = window.goTab;
+  window.goTab = function(id, btn){
+    goTab1(id, btn);
+    if(id === 'plan') monter('tab'); else demonter('tab');
+  };
+})();
+
 </script>
 </body>
 </html>
