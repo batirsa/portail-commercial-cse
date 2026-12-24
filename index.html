@@ -303,6 +303,7 @@ textarea{resize:vertical;min-height:70px}
 <div class="nav-tabs">
   <button class="nav-tab active" onclick="goTab('dashboard',this)">🏠 Tableau de bord</button>
   <button class="nav-tab" onclick="goTab('liste',this)">👥 Clients</button>
+  <button class="nav-tab" onclick="goTab('paiements',this)">💰 Paiements</button>
   <button class="nav-tab" onclick="goTab('nouveau',this)">➕ Nouveau client</button>
   <button class="nav-tab" onclick="goTab('prospection',this)">📅 Prospection</button>
   <button class="nav-tab" id="navLeads" onclick="goTab('leads',this)">📢 Leads pub <span id="leadsBadge" class="badge" style="background:var(--danger);color:white;display:none;margin-left:4px"></span></button>
@@ -748,6 +749,32 @@ textarea{resize:vertical;min-height:70px}
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="fermer('mImportStock')">Annuler</button>
       <button class="btn btn-navy" id="btnImportStock" onclick="confirmerImportStock()" disabled>📥 Importer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SUIVI DES PAIEMENTS ══ -->
+<div class="page" id="page-paiements">
+  <div class="card">
+    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div class="card-title">💰 Suivi des paiements de mes clients</div>
+      <button class="btn btn-outline btn-sm" onclick="pmCharger()" title="Recharger">🔄 Actualiser</button>
+    </div>
+    <div class="card-body">
+      <div id="pmStats" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px"></div>
+      <div class="toolbar">
+        <input class="search-box" id="pmRecherche" placeholder="🔍 Nom, dossier, appartement..." oninput="pmRendre()">
+        <select class="filter-sel" id="pmCommercial" onchange="pmRendre()" style="display:none"><option value="">Tous les commerciaux</option></select>
+        <select class="filter-sel" id="pmTri" onchange="pmRendre()" title="Ordre d'affichage">
+          <option value="reste">Plus gros reste à payer d'abord</option>
+          <option value="pct">Moins avancés d'abord</option>
+          <option value="verse">Plus gros versements d'abord</option>
+          <option value="nom">Ordre alphabétique</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600"><input type="checkbox" id="pmSeulReste" style="width:auto" onchange="pmRendre()"> Seulement ceux qui doivent encore payer</label>
+      </div>
+      <div class="table-wrap"><table id="tPaiements"></table></div>
+      <p class="form-hint" style="margin-top:10px"><b>Versé</b> = versements enregistrés par le recouvrement (hors frais de dossier). <b>Reste à payer</b> = prix de l'appartement − versé. Les chiffres se mettent à jour dès que le recouvrement enregistre un paiement.</p>
     </div>
   </div>
 </div>
@@ -2183,7 +2210,7 @@ function renderLeads(){
         <td style="font-size:11px;white-space:nowrap">${date}</td>
         <td><strong>${vxEsc(l.nom)}</strong>${badgeLeadOffre(l)}<div>${badgeRelance(l)}</div></td>
         <td style="font-size:12px">${vxEsc(l.profession||'—')}${l.employeur?' · '+vxEsc(l.employeur):''}</td>
-        <td style="font-size:12px">📞 ${vxEsc(l.contact)}${l.whatsapp?'<br>💬 '+vxEsc(l.whatsapp):''}<div style="margin-top:4px">${boutonsContact(l.whatsapp||l.contact)}</div></td>
+        <td style="font-size:12px">📞 ${vxEsc(l.contact)}${l.whatsapp?'<br>💬 '+vxEsc(l.whatsapp):''}<div style="margin-top:4px">${boutonsContact(l.whatsapp||l.contact, l.id)}</div></td>
         <td>${interesseBadge}</td>
         <td style="font-size:12px">${(l.typesLogement||[]).join(', ')||'—'}</td>
         <td style="font-size:12px">${vxEsc(l.budget||'—')}</td>
@@ -6291,11 +6318,13 @@ function numIntl(n){
   if(d.length===10) d = '225'+d;          // 07 03 75 60 21 → 225 0703756021
   return d;
 }
-window.boutonsContact = function(n){
+window.boutonsContact = function(n, leadId){
   const d = numIntl(n);
   if(d.length < 11) return '';
   return '<span class="v2-contact"><a class="v2-btn v2-call" href="tel:+'+d+'" title="Appeler" onclick="event.stopPropagation()">📞<span> Appeler</span></a>'+
-         '<a class="v2-btn v2-wa" href="https://wa.me/'+d+'" target="_blank" rel="noopener" title="WhatsApp" onclick="event.stopPropagation()">💬<span> WhatsApp</span></a></span>';
+         '<a class="v2-btn v2-wa" href="https://wa.me/'+d+'" target="_blank" rel="noopener" title="WhatsApp" onclick="event.stopPropagation()">💬<span> WhatsApp</span></a>'+
+         (leadId ? '<a class="v2-btn v2-wa" href="#" title="Message WhatsApp personnalisé avec l\'offre en cours" onclick="event.stopPropagation();event.preventDefault();waOffreLead(\''+leadId+'\')">📨<span> Offre</span></a>' : '')+
+         '</span>';
 };
 
 /* ── Relances : badge sur un lead ── */
@@ -6315,7 +6344,7 @@ window.badgeRelance = function(l){
 };
 
 /* ── Tableaux → cartes (téléphone) ── */
-const TABLES = ['tLeads','tListe','tProspects','tPromesses','tPlanning','dashRecents','dashParCommercial','tEquipeProsp'];
+const TABLES = ['tPaiements','tLeads','tListe','tProspects','tPromesses','tPlanning','dashRecents','dashParCommercial','tEquipeProsp'];
 function etiqueter(t){
   if(!t) return;
   t.classList.add('cartes');
@@ -6525,7 +6554,7 @@ function v2Rendu(){
   let h = '';
   if(chef){ const na = LEADS.filter(l=>!l.prisEnChargePar && !['Converti','Perdu'].includes(l.statut)).length; if(na) h += '<div class="v2-item"><div><div class="nm" style="color:#a32d2d">⚠ '+na+' lead(s) non attribué(s)</div><div class="sub">À répartir entre les commerciaux</div></div><button class="v2-mini" onclick="goTab(\'leads\',document.getElementById(\'navLeads\'))">Attribuer</button></div>'; }
   h += liste.map(l=>'<div class="v2-item"><div><div class="nm">'+E(l.nom)+'</div><div class="sub">'+E(l.statut)+' · reçu '+ageTxt(l)+(l.typesLogement&&l.typesLogement.length?' · '+E(l.typesLogement.join(', ')):'')+'</div><div>'+window.badgeRelance(l)+'</div></div>'+
-    '<div class="v2-act">'+window.boutonsContact(l.whatsapp||l.contact)+'<button class="v2-mini" onclick="v2Contacte(\''+l.id+'\')">✓ Contacté</button><button class="v2-mini" onclick="v2OuvrirRelance(\''+l.id+'\')">📆 Relance</button></div></div>').join('');
+    '<div class="v2-act">'+window.boutonsContact(l.whatsapp||l.contact, l.id)+'<button class="v2-mini" onclick="v2Contacte(\''+l.id+'\')">✓ Contacté</button><button class="v2-mini" onclick="v2OuvrirRelance(\''+l.id+'\')">📆 Relance</button></div></div>').join('');
   $('v2Leads').innerHTML = h || '<div class="v2-vide">Aucun lead à traiter. 👍</div>';
   // promesses
   const lim = plusJours(2);
@@ -6725,6 +6754,249 @@ if("serviceWorker" in navigator && location.protocol==="https:"){ window.addEven
     goTab1(id, btn);
     if(id === 'plan') monter('tab'); else demonter('tab');
   };
+})();
+
+</script>
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   MODULE 5 — Suivi des paiements par commercial + message WhatsApp
+   personnalisé pour les leads (offre en cours, signature du commercial)
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  'use strict';
+
+  /* ── Réglages fixes du message WhatsApp (les prix et dates viennent du serveur) ── */
+  var WA = {
+    lieu: 'à 200 m du Stade Laurent Pokou',
+    surfaces: { F2: '83 m²', F3: '137 m²', F4: '199 m²' },
+    fonction: 'Conseiller commercial – BÂTIR S.A. San-Pédro'
+  };
+  var MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+
+  function $(id){ return document.getElementById(id); }
+  function numIntl(n){
+    var d = String(n==null?'':n).replace(/\D/g,'');
+    if(d.indexOf('00')===0) d = d.slice(2);
+    if(d.length===10) d = '225'+d;
+    return d;
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function msg(m, t){ try{ toast(m, t||'info'); }catch(e){} }
+  function moi(){ return (typeof currentUser!=='undefined' && currentUser) ? currentUser : {}; }
+  function estChef(){ return ['dir_commercial','admin'].indexOf(moi().role) >= 0; }
+
+  /* ═══════════ 1. SUIVI DES PAIEMENTS ═══════════ */
+  function pmCalcul(c){
+    var prix = Number(c.prix) || 0;
+    var verse = Number(c.apportVerse) || 0;
+    var gracieux = !!c.gracieux;
+    var reste = gracieux ? 0 : Math.max(0, prix - verse);
+    var pct = (prix > 0 && !gracieux) ? Math.min(100, Math.round(verse / prix * 100)) : (gracieux ? 100 : 0);
+    var fraisReste = gracieux ? 0 : Math.max(0, (Number(c.fraisRequis)||0) - (Number(c.fraisVerse)||0));
+    return { prix: prix, verse: verse, reste: reste, pct: pct, gracieux: gracieux, fraisReste: fraisReste };
+  }
+
+  function pmLignes(){
+    var s = (($('pmRecherche')||{}).value || '').toLowerCase().trim();
+    var fc = ($('pmCommercial')||{}).value || '';
+    var seulReste = !!(($('pmSeulReste')||{}).checked);
+    var l = (DATA.clients || []).filter(function(c){
+      if(s && !((c.nom||'') + ' ' + (c.dossier||'') + ' ' + (c.tel||'') + ' ' + (c.porte||'')).toLowerCase().includes(s)) return false;
+      if(fc && c.commercial !== fc) return false;
+      if(seulReste && pmCalcul(c).reste <= 0) return false;
+      return true;
+    }).map(function(c){ return { c: c, k: pmCalcul(c) }; });
+    var tri = ($('pmTri')||{}).value || 'reste';
+    l.sort(function(a, b){
+      if(tri === 'reste') return b.k.reste - a.k.reste;
+      if(tri === 'pct') return a.k.pct - b.k.pct;
+      if(tri === 'verse') return b.k.verse - a.k.verse;
+      return String(a.c.nom||'').localeCompare(String(b.c.nom||''), 'fr');
+    });
+    return l;
+  }
+
+  function pmRendre(){
+    var t = $('tPaiements'); if(!t) return;
+    var chef = estChef();
+    // filtre commercial : seulement utile pour le chef (vue équipe)
+    var selC = $('pmCommercial');
+    if(selC){
+      var noms = Array.from(new Set((DATA.clients||[]).map(function(c){ return c.commercial; }).filter(Boolean))).sort();
+      var cur = selC.value;
+      selC.innerHTML = '<option value="">Tous les commerciaux</option>' + noms.map(function(n){ return '<option'+(n===cur?' selected':'')+'>'+esc(n)+'</option>'; }).join('');
+      selC.style.display = (chef && noms.length > 1) ? '' : 'none';
+    }
+    var lignes = pmLignes();
+    var totVerse = 0, totReste = 0;
+    lignes.forEach(function(x){ totVerse += x.k.verse; totReste += x.k.reste; });
+    var st = $('pmStats');
+    if(st){
+      st.innerHTML =
+        '<div class="stat" style="flex:1;min-width:150px;padding:12px"><div class="stat-val" style="font-size:20px">'+lignes.length+'</div><div class="stat-lbl">Dossiers</div></div>'+
+        '<div class="stat" style="flex:1;min-width:150px;padding:12px"><div class="stat-val" style="font-size:20px;color:#1a7a4a">'+fmt(totVerse)+' F</div><div class="stat-lbl">Total versé</div></div>'+
+        '<div class="stat" style="flex:1;min-width:150px;padding:12px"><div class="stat-val" style="font-size:20px;color:#b85c00">'+fmt(totReste)+' F</div><div class="stat-lbl">Reste à payer</div></div>';
+    }
+    if(!lignes.length){
+      t.innerHTML = '<tbody><tr><td style="padding:20px;text-align:center;color:var(--gray)">Aucun dossier pour ces critères.</td></tr></tbody>';
+      return;
+    }
+    t.innerHTML = '<thead><tr><th>Dossier</th><th>Client</th><th>Appartement</th><th>Prix</th><th>Versé</th><th>Reste à payer</th><th>Avancement</th>'+(chef?'<th>Commercial</th>':'')+'</tr></thead><tbody>' +
+      lignes.map(function(x){
+        var c = x.c, k = x.k;
+        var nb = (c.appartementsSupp||[]).length;
+        var appt = (c.type ? esc(c.type)+' · ' : '') + esc(c.porte || '—') + (nb ? ' <span style="font-size:10px;font-weight:700;color:#00294d">+'+nb+' appart.</span>' : '');
+        var couleur = k.reste <= 0 ? '#1a7a4a' : (k.pct >= 50 ? '#b8860b' : '#b85c00');
+        var frais = k.fraisReste > 0 ? '<div style="font-size:10.5px;color:#a32d2d;margin-top:2px">Frais de dossier non réglés : '+fmt(k.fraisReste)+' F</div>' : '';
+        return '<tr>'+
+          '<td><span class="badge badge-navy">'+esc(c.dossier||'—')+'</span></td>'+
+          '<td><strong>'+esc(c.nom)+'</strong>'+frais+'</td>'+
+          '<td style="font-size:12px">'+appt+'</td>'+
+          '<td style="font-weight:700;font-size:12px">'+(k.gracieux ? '<span class="badge" style="background:#fff8e1;color:#7a5000">🎁 Gracieux</span>' : fmt(k.prix)+' F')+'</td>'+
+          '<td style="font-weight:700;color:#1a7a4a">'+fmt(k.verse)+' F</td>'+
+          '<td style="font-weight:800;color:'+couleur+'">'+(k.reste <= 0 ? '✅ Soldé' : fmt(k.reste)+' F')+'</td>'+
+          '<td style="min-width:120px"><div style="height:8px;background:#e6eaf0;border-radius:4px;overflow:hidden"><div style="width:'+k.pct+'%;height:100%;background:'+(k.reste<=0?'#1a7a4a':'#e87722')+'"></div></div><div style="font-size:10.5px;color:var(--gray);margin-top:2px">'+k.pct+' %</div></td>'+
+          (chef ? '<td style="font-size:12px">'+esc(c.commercial||'—')+'</td>' : '')+
+        '</tr>';
+      }).join('') + '</tbody>';
+  }
+
+  window.pmRendre = pmRendre;
+  window.pmCharger = async function(){
+    var t = $('tPaiements');
+    if(t && !(DATA.clients||[]).length) t.innerHTML = '<tbody><tr><td style="padding:20px;text-align:center;color:var(--gray)">Chargement…</td></tr></tbody>';
+    try{ await chargerClients(true); }catch(e){}
+    pmRendre();
+  };
+
+  /* ═══════════ 2. MESSAGE WHATSAPP DES LEADS ═══════════ */
+  var OFFRE = null, OFFRE_TS = 0;
+  async function chargerOffre(){
+    if(OFFRE && Date.now() - OFFRE_TS < 300000) return OFFRE;
+    try{
+      OFFRE = await apiFetch('/clients/offre65/places');
+      OFFRE_TS = Date.now();
+    }catch(e){ OFFRE = null; }
+    return OFFRE;
+  }
+  function dateFr(iso){
+    var m = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); if(!m) return '';
+    return (+m[3] === 1 ? '1er' : +m[3]) + ' ' + MOIS[+m[2]-1] + ' ' + m[1];
+  }
+  function montantM(n){
+    var v = Number(n) / 1e6;
+    return (Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ',')) + ' M FCFA';
+  }
+
+  var INTROS = {
+    injoignable: "Suite à votre demande d'information sur la Cité Sainte-Élisabeth, nous n'avons pas réussi à vous joindre par téléphone.",
+    echange:     "Suite à notre échange au sujet de la Cité Sainte-Élisabeth, je vous confirme nos conditions du moment.",
+    relance:     "Je reviens vers vous au sujet de la Cité Sainte-Élisabeth, qui avait retenu votre attention."
+  };
+
+  function construireMessage(l, offre, opt){
+    var nom = String(l.nom || '').replace(/\s+/g, ' ').trim();
+    var salut = 'Bonjour' + (opt.civ ? ' ' + opt.civ : '') + (nom ? ' ' + nom : '');
+    var types = ['F2','F3','F4'];
+    var offreActive = !!(offre && !offre.terminee && offre.types && types.some(function(t){ return offre.types[t] && offre.types[t].restantes > 0; }));
+    var out = [salut, '', INTROS[opt.situation] || INTROS.injoignable, ''];
+    var choix = (l.typesLogement || []).filter(function(t){ return types.indexOf(t) >= 0; });
+    if(choix.length) out.push('Vous avez indiqué un intérêt pour : ' + choix.join(' / ') + '.', '');
+    if(offre && offre.types){
+      out.push(offreActive
+        ? "Bonne nouvelle : une offre de fin d'année est en cours sur un nombre limité d'appartements haut standing, " + WA.lieu + " :"
+        : "Nous vous présentons nos appartements haut standing, " + WA.lieu + " :");
+      types.forEach(function(t){
+        var c = offre.types[t]; if(!c) return;
+        var promo = offreActive && c.restantes > 0;
+        out.push('🏠 ' + t + ' (' + WA.surfaces[t] + ') : ' + montantM(promo ? c.prixPromo : c.prixNormal) + (offreActive && !promo ? ' (hors offre)' : ''));
+      });
+      if(offreActive){
+        out.push('');
+        if(offre.dateSoldeApport) out.push("✅ Apport initial échelonnable jusqu'au " + dateFr(offre.dateSoldeApport));
+        if(offre.dateLimite) out.push("⏳ Souscription ouverte jusqu'au " + dateFr(offre.dateLimite));
+      }
+      out.push('');
+    }
+    out.push('Répondez « OUI » et je vous envoie la brochure et les conditions détaillées, ou dites-moi à quelle heure vous rappeler.', '');
+    var agent = l.prisEnChargePar || moi().agentName || moi().fullName || '';
+    out.push('Cordialement,');
+    if(agent) out.push(agent);
+    out.push(WA.fonction);
+    return out.join('\n');
+  }
+
+  function creerModale(){
+    if($('waOverlay')) return;
+    var d = document.createElement('div');
+    d.className = 'modal-overlay'; d.id = 'waOverlay';
+    d.innerHTML =
+      '<div class="modal" style="max-width:600px">'+
+        '<div class="modal-header"><span style="font-weight:700">📨 Message WhatsApp — offre</span><button class="btn btn-sm btn-outline" style="background:transparent;color:#fff;border-color:#ffffff66" onclick="waFermer()">✕</button></div>'+
+        '<div class="modal-body">'+
+          '<div id="waQui" style="font-weight:700;margin-bottom:10px"></div>'+
+          '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">'+
+            '<label style="font-size:12px;font-weight:700">Civilité<br><select id="waCiv" class="filter-sel" onchange="waRegenerer()"><option value="">— (aucune)</option><option value="Mr">Monsieur</option><option value="Mme">Madame</option></select></label>'+
+            '<label style="font-size:12px;font-weight:700">Situation<br><select id="waSit" class="filter-sel" onchange="waRegenerer()"><option value="injoignable">Pas joint au téléphone</option><option value="echange">Suite à notre échange</option><option value="relance">Relance</option></select></label>'+
+          '</div>'+
+          '<textarea id="waTexte" rows="16" style="width:100%;font-size:13.5px;line-height:1.45;padding:10px;border:1px solid var(--border);border-radius:8px;font-family:inherit"></textarea>'+
+          '<p class="form-hint" style="margin-top:6px">Relisez et modifiez le texte si besoin, puis appuyez sur « Ouvrir WhatsApp » : le message arrive tout prêt, il ne reste qu’à l’envoyer.</p>'+
+        '</div>'+
+        '<div class="modal-footer"><button class="btn btn-outline" onclick="waFermer()">Annuler</button><button class="btn btn-outline" onclick="waCopier()">📋 Copier</button><button class="btn btn-navy" id="waEnvoi" onclick="waOuvrir()" style="background:#25a244">💬 Ouvrir WhatsApp</button></div>'+
+      '</div>';
+    d.addEventListener('click', function(e){ if(e.target === d) waFermer(); });
+    document.body.appendChild(d);
+  }
+
+  var waLead = null;
+  window.waFermer = function(){ var o = $('waOverlay'); if(o) o.classList.remove('open'); };
+  window.waRegenerer = function(){
+    if(!waLead) return;
+    $('waTexte').value = construireMessage(waLead, OFFRE, { civ: $('waCiv').value, situation: $('waSit').value });
+  };
+  window.waCopier = function(){
+    var ta = $('waTexte');
+    try{
+      if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(ta.value).then(function(){ msg('📋 Message copié.', 'success'); }); return; }
+    }catch(e){}
+    ta.select(); try{ document.execCommand('copy'); msg('📋 Message copié.', 'success'); }catch(e){ msg('Copie impossible : sélectionnez le texte à la main.', 'danger'); }
+  };
+  window.waOuvrir = function(){
+    if(!waLead) return;
+    var d = numIntl(waLead.whatsapp || waLead.contact);
+    if(d.length < 11){ msg('Numéro WhatsApp invalide pour ce lead.', 'danger'); return; }
+    window.open('https://wa.me/' + d + '?text=' + encodeURIComponent($('waTexte').value), '_blank', 'noopener');
+    waFermer();
+  };
+  window.waOffreLead = async function(id){
+    var l = (typeof LEADS !== 'undefined' ? LEADS : []).find(function(x){ return x.id === id; });
+    if(!l){ msg('Lead introuvable, actualisez la liste.', 'danger'); return; }
+    if(numIntl(l.whatsapp || l.contact).length < 11){ msg('Ce lead n’a pas de numéro valide.', 'danger'); return; }
+    waLead = l;
+    creerModale();
+    $('waQui').textContent = (l.nom || 'Lead') + ' — ' + (l.whatsapp || l.contact) + (l.prisEnChargePar ? '  ·  signé : ' + l.prisEnChargePar : '');
+    $('waCiv').value = '';
+    $('waSit').value = (l.statut === 'Contacté') ? 'relance' : 'injoignable';
+    $('waTexte').value = 'Préparation du message…';
+    $('waOverlay').classList.add('open');
+    await chargerOffre();
+    if(!OFFRE) msg('Offre en cours non lue (connexion) : le message est généré sans les prix.', 'warning');
+    waRegenerer();
+  };
+
+  /* ═══════════ 3. Branchements ═══════════ */
+  var goTab9 = window.goTab;
+  window.goTab = function(id, btn){
+    goTab9(id, btn);
+    if(id === 'paiements') pmCharger();
+  };
+  var toggleScope9 = window.toggleScope;
+  if(typeof toggleScope9 === 'function'){
+    window.toggleScope = function(scope, btn){
+      toggleScope9(scope, btn);
+      setTimeout(function(){ var p = $('page-paiements'); if(p && p.classList.contains('active')) pmCharger(); }, 900);
+    };
+  }
 })();
 
 </script>
