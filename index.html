@@ -6841,7 +6841,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){ window.addEven
       t.innerHTML = '<tbody><tr><td style="padding:20px;text-align:center;color:var(--gray)">Aucun dossier pour ces critères.</td></tr></tbody>';
       return;
     }
-    t.innerHTML = '<thead><tr><th>Dossier</th><th>Client</th><th>Appartement</th><th>Prix</th><th>Versé</th><th>Reste à payer</th><th>Avancement</th>'+(chef?'<th>Commercial</th>':'')+'</tr></thead><tbody>' +
+    t.innerHTML = '<thead><tr><th>Dossier</th><th>Client</th><th>Appartement</th><th>Prix</th><th>Versé</th><th>Reste à payer</th><th>Avancement</th>'+(chef?'<th>Commercial</th>':'')+'<th></th></tr></thead><tbody>' +
       lignes.map(function(x){
         var c = x.c, k = x.k;
         var nb = (c.appartementsSupp||[]).length;
@@ -6857,6 +6857,7 @@ if("serviceWorker" in navigator && location.protocol==="https:"){ window.addEven
           '<td style="font-weight:800;color:'+couleur+'">'+(k.reste <= 0 ? '✅ Soldé' : fmt(k.reste)+' F')+'</td>'+
           '<td style="min-width:120px"><div style="height:8px;background:#e6eaf0;border-radius:4px;overflow:hidden"><div style="width:'+k.pct+'%;height:100%;background:'+(k.reste<=0?'#1a7a4a':'#e87722')+'"></div></div><div style="font-size:10.5px;color:var(--gray);margin-top:2px">'+k.pct+' %</div></td>'+
           (chef ? '<td style="font-size:12px">'+esc(c.commercial||'—')+'</td>' : '')+
+          '<td>'+(window.rlBouton ? window.rlBouton(c, k) : '')+'</td>'+
         '</tr>';
       }).join('') + '</tbody>';
   }
@@ -6997,6 +6998,289 @@ if("serviceWorker" in navigator && location.protocol==="https:"){ window.addEven
       setTimeout(function(){ var p = $('page-paiements'); if(p && p.classList.contains('active')) pmCharger(); }, 900);
     };
   }
+})();
+
+</script>
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   RELANCE — messages de relance clients (recouvrement), 3 niveaux,
+   personnalisés (civilité, appartement, versé / reste, dernier versement)
+   et signés par la personne qui relance. Canaux : whatsapp, email, sms, texte.
+   Partagé par le portail de gestion et le portail commercial.
+   ═══════════════════════════════════════════════════════════════ */
+window.RELANCE = (function(){
+  'use strict';
+  var MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  // Seuils (jours sans versement) : < SEUIL_FERME → rappel aimable ; ≥ SEUIL_FERME → relance ferme ; ≥ SEUIL_DERNIERE → dernière relance
+  var SEUIL_FERME = 45, SEUIL_DERNIERE = 60;
+  var TEL_AGENCE = '27 22 43 67 24';
+
+  function dateFr(d){
+    var x = (d instanceof Date) ? d : new Date(String(d).slice(0,10) + 'T12:00:00');
+    if(isNaN(x)) return '';
+    return (x.getDate() === 1 ? '1er' : x.getDate()) + ' ' + MOIS[x.getMonth()] + ' ' + x.getFullYear();
+  }
+  function plusJours(n){ var d = new Date(); d.setDate(d.getDate() + n); return d; }
+  function niveauAuto(jours){
+    if(jours == null) return 1;
+    return jours >= SEUIL_DERNIERE ? 3 : (jours >= SEUIL_FERME ? 2 : 1);
+  }
+  function libelleNiveau(n){ return n === 3 ? 'Dernière relance' : (n === 2 ? 'Relance ferme' : 'Rappel aimable'); }
+  function nomPropre(s){
+    s = String(s || '').trim();
+    if(s && s === s.toLowerCase()) return s.replace(/(^|[\s'’-])(\p{L})/gu, function(m, a, b){ return a + b.toUpperCase(); });
+    return s;
+  }
+  function signataire(u){
+    u = u || {};
+    var agent = nomPropre(u.agentName || u.fullName || u.username || '');
+    var roles = { commercial:'Conseiller commercial', agent_recouvrement:'Agent de recouvrement', recouv:'Service Recouvrement', dir_commercial:'Directeur Commercial', chef_agence:"Chef d'agence", admin:"Chef d'agence" };
+    var f = u.titre || roles[u.role] || '';
+    if(!/B[ÂA]TIR/i.test(f)) f = (f ? f + ' – ' : '') + 'BÂTIR S.A. San-Pédro';
+    return { agent: agent, fonction: f };
+  }
+
+  function construire(p){
+    p = p || {};
+    var n = (p.niveau === 2 || p.niveau === 3) ? p.niveau : 1;
+    var nom = String(p.nom || '').replace(/\s+/g, ' ').trim();
+    var civ = p.civ ? String(p.civ).trim() + ' ' : '';
+    var dossier = p.dossier || '';
+    var lot = 'appartement ' + (p.type || '') + (p.appart ? ' n° ' + p.appart : '');
+    var jours = (p.jours != null) ? p.jours : null;
+    var dernier = p.dernier ? dateFr(p.dernier) : '';
+    var delai = n === 1 ? 'avant le ' + dateFr(plusJours(15)) : (n === 2 ? 'avant le ' + dateFr(plusJours(7)) : 'sous 48 heures');
+    var wa = p.canal === 'whatsapp', mail = p.canal === 'email', sms = p.canal === 'sms';
+    var B = function(t){ return wa ? '*' + t + '*' : t; };
+    var sujets = {
+      1: 'Rappel de paiement — Dossier ' + dossier,
+      2: 'Relance — Dossier ' + dossier + ' : règlement attendu',
+      3: 'Dernière relance — Dossier ' + dossier
+    };
+    var sujet = p.frais ? 'Frais de dossier à régler — Dossier ' + dossier : sujets[n];
+    var signature = [];
+    if(p.agent) signature.push(p.agent, p.fonction || 'BÂTIR S.A. San-Pédro');
+    else signature.push('BÂTIR S.A. San-Pédro');
+
+    /* ── SMS : court ── */
+    if(sms){
+      var t = 'BÂTIR S.A. : ' + civ + nom + ', dossier ' + dossier + (p.type ? ' (' + p.type + ')' : '') + '. ';
+      if(p.frais) t += 'Frais de dossier à régler : ' + p.fraisReste + '. Dossier réservé, non confirmé. ';
+      else t += 'Reste à payer : ' + p.reste + '. ';
+      if(!p.frais){
+        if(n === 1) t += 'Merci de régulariser ' + delai + '. ';
+        else if(n === 2) t += (jours != null ? 'Aucun versement depuis ' + jours + ' jours. ' : '') + 'Merci de régulariser ' + delai + '. ';
+        else t += 'DERNIER RAPPEL : régularisez ' + delai + ' ou contactez-nous. ';
+      } else t += 'Merci de régulariser ' + delai + '. ';
+      t += (p.agent ? p.agent + ' · ' : '') + 'Info ' + TEL_AGENCE;
+      return { sujet: sujet, message: t };
+    }
+
+    /* ── Corps (WhatsApp / e-mail / texte) ── */
+    var salut = mail ? 'Bonjour ' + civ + nom + ',' : 'Bonjour ' + civ + nom + (wa ? ' 👋' : ',');
+    var p1 = (mail ? 'Nous vous contactons' : 'Je vous contacte') + ' au sujet de votre souscription à la Cité Sainte-Élisabeth : ' + lot + ' (dossier ' + dossier + ').';
+    var situation;
+    if(p.frais){
+      situation = wa
+        ? ['🔒 Frais de dossier restant à régler : ' + B(p.fraisReste), 'Tant que ces frais ne sont pas réglés, votre dossier reste ' + B('réservé') + ' et ne peut pas être confirmé.']
+        : ['Les frais de dossier restent à régler : ' + p.fraisReste + '. Tant qu\'ils ne sont pas réglés, votre dossier reste réservé et ne peut pas être confirmé.'];
+    } else if(wa){
+      situation = ['💰 Versé à ce jour : ' + B(p.verse), '📊 Reste à payer : ' + B(p.reste)];
+      if(dernier) situation.push('📅 Dernier versement enregistré : ' + dernier);
+    } else {
+      situation = ['À ce jour, vos versements s\'élèvent à ' + p.verse + ' sur un prix de ' + p.total + ', soit un solde de ' + p.reste + '.' + (dernier ? ' Votre dernier versement enregistré date du ' + dernier + '.' : '')];
+    }
+    var action;
+    if(p.frais){
+      action = n === 1
+        ? 'Merci de les régler ' + delai + ' pour confirmer votre attribution. Si c\'est déjà fait, merci de m\'envoyer votre reçu.'
+        : (n === 2 ? 'Merci de les régler ' + delai + ' pour ne pas retarder la confirmation de votre attribution.'
+                   : 'Il s\'agit de notre dernière relance : sans règlement ' + delai + ', votre réservation pourra être réexaminée.');
+    } else if(n === 1){
+      action = 'Pourriez-vous procéder à votre prochain versement ' + delai + ' ? Si vous l\'avez déjà effectué, merci de nous envoyer le reçu afin que nous mettions votre dossier à jour. Nous restons disponibles pour convenir d\'un arrangement si nécessaire.';
+    } else if(n === 2){
+      action = (jours != null ? 'Sauf erreur de notre part, aucun versement n\'a été enregistré depuis ' + jours + ' jours. ' : 'Sauf erreur de notre part, aucun versement n\'a encore été enregistré. ')
+        + 'Nous vous demandons de régulariser votre situation ' + delai + ', afin que votre dossier reste à jour. Si vous rencontrez une difficulté, contactez-nous sans attendre pour convenir ensemble d\'un calendrier de paiement.';
+    } else {
+      action = 'Malgré nos précédents rappels, ' + (jours != null ? 'aucun versement n\'a été enregistré depuis ' + jours + ' jours. ' : 'aucun versement n\'a été enregistré. ')
+        + 'Il s\'agit de notre ' + B('dernière relance') + ' : sans règlement ni prise de contact de votre part ' + delai + ', votre dossier sera transmis à la Direction pour examen de sa situation. Nous préférons trouver une solution avec vous : appelez-nous ou répondez à ce message pour convenir d\'un calendrier.';
+    }
+    var parts = [salut, p1].concat(situation.length > 1 ? [situation.join('\n')] : situation, [action, 'Cordialement,\n' + signature.join('\n')]);
+    var message = parts.join('\n\n');
+    return { sujet: sujet, message: message };
+  }
+
+  return { construire: construire, niveauAuto: niveauAuto, libelleNiveau: libelleNiveau, signataire: signataire, nomPropre: nomPropre, dateFr: dateFr, SEUIL_FERME: SEUIL_FERME, SEUIL_DERNIERE: SEUIL_DERNIERE };
+})();
+
+</script>
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   MODULE 6 — Relances clients (recouvrement) depuis le portail commercial :
+   WhatsApp (message prêt) et e-mail (envoyé depuis l'application),
+   3 niveaux automatiques selon les jours sans versement, signés du commercial.
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function msg(m, t){ try{ toast(m, t||'info'); }catch(e){} }
+  function numIntl(n){
+    var d = String(n==null?'':n).replace(/\D/g,'');
+    if(d.indexOf('00')===0) d = d.slice(2);
+    if(d.length===10) d = '225'+d;
+    return d;
+  }
+  function moi(){ return (typeof currentUser!=='undefined' && currentUser) ? currentUser : {}; }
+
+  var CTX = null, CTX_TS = 0, DELAI = 7;
+  async function chargerContexte(force){
+    if(CTX && !force && Date.now() - CTX_TS < 120000) return CTX;
+    try{
+      var r = await apiFetch('/email/contexte');
+      CTX = r.contexte || {}; DELAI = r.delaiJours || 7; CTX_TS = Date.now();
+    }catch(e){ if(!CTX) CTX = {}; }
+    return CTX;
+  }
+
+  var cur = null; // { c, x (contexte), k }
+  function calc(c){
+    var prix = Number(c.prix)||0, verse = Number(c.apportVerse)||0;
+    var gr = !!c.gracieux;
+    return {
+      total: prix, verse: verse, reste: gr ? 0 : Math.max(0, prix - verse),
+      fraisReste: gr ? 0 : Math.max(0, (Number(c.fraisRequis)||0) - (Number(c.fraisVerse)||0))
+    };
+  }
+
+  function creerModale(){
+    if($('rlOverlay')) return;
+    var d = document.createElement('div');
+    d.className = 'modal-overlay'; d.id = 'rlOverlay';
+    d.innerHTML =
+      '<div class="modal" style="max-width:640px">'+
+        '<div class="modal-header"><span style="font-weight:700">🔔 Relance client</span><button class="btn btn-sm btn-outline" style="background:transparent;color:#fff;border-color:#fff" onclick="rlFermer()">✕</button></div>'+
+        '<div class="modal-body">'+
+          '<div id="rlQui" style="font-weight:700;margin-bottom:4px"></div>'+
+          '<div id="rlInfo" class="form-hint" style="margin-bottom:10px"></div>'+
+          '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">'+
+            '<label style="font-size:12px;font-weight:700">Canal<br><select id="rlCanal" class="filter-sel" onchange="rlRegenerer()"><option value="whatsapp">💬 WhatsApp</option><option value="email">✉️ E-mail</option></select></label>'+
+            '<label style="font-size:12px;font-weight:700">Niveau<br><select id="rlNiveau" class="filter-sel" onchange="rlRegenerer()"><option value="auto">Automatique</option><option value="1">1 — Rappel aimable</option><option value="2">2 — Relance ferme</option><option value="3">3 — Dernière relance</option></select></label>'+
+            '<label style="font-size:12px;font-weight:700">Objet du message<br><select id="rlObjet" class="filter-sel" onchange="rlRegenerer()"><option value="paiement">Paiement de l\u2019apport</option><option value="frais">Frais de dossier</option></select></label>'+
+            '<label style="font-size:12px;font-weight:700">Civilité<br><select id="rlCiv" class="filter-sel" onchange="rlRegenerer()"><option value="">— (aucune)</option><option value="Monsieur">Monsieur</option><option value="Madame">Madame</option><option value="Mademoiselle">Mademoiselle</option></select></label>'+
+          '</div>'+
+          '<div id="rlSujetBox" style="display:none;margin-bottom:8px"><label style="font-size:12px;font-weight:700">Objet de l\u2019e-mail<br><input id="rlSujet" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:8px"></label></div>'+
+          '<textarea id="rlTexte" rows="15" style="width:100%;font-size:13.5px;line-height:1.45;padding:10px;border:1px solid var(--border);border-radius:8px;font-family:inherit"></textarea>'+
+          '<p id="rlAide" class="form-hint" style="margin-top:6px"></p>'+
+        '</div>'+
+        '<div class="modal-footer"><button class="btn btn-outline" onclick="rlFermer()">Annuler</button><button class="btn btn-outline" onclick="rlCopier()">📋 Copier</button><button class="btn btn-primary" id="rlAction" onclick="rlAgir()">💬 Ouvrir WhatsApp</button></div>'+
+      '</div>';
+    d.addEventListener('click', function(e){ if(e.target === d) rlFermer(); });
+    document.body.appendChild(d);
+  }
+
+  function niveauCourant(){
+    var ch = $('rlNiveau').value;
+    var j = cur.x && cur.x.joursSansVersement != null ? cur.x.joursSansVersement : (cur.x ? cur.x.joursDossier : null);
+    var auto = RELANCE.niveauAuto(j);
+    return { niveau: ch === 'auto' ? auto : parseInt(ch,10), auto: ch === 'auto', jours: cur.x ? cur.x.joursSansVersement : null, joursDossier: cur.x ? cur.x.joursDossier : null };
+  }
+
+  window.rlRegenerer = function(){
+    if(!cur) return;
+    var c = cur.c, k = cur.k, n = niveauCourant();
+    var canal = $('rlCanal').value, frais = $('rlObjet').value === 'frais';
+    var sg = RELANCE.signataire(moi());
+    var r = RELANCE.construire({
+      niveau: n.niveau, canal: canal, nom: c.nom, civ: $('rlCiv').value, type: c.type || 'F3', appart: c.porte || '',
+      dossier: c.dossier || '', reste: fmt(k.reste) + ' F CFA', verse: fmt(k.verse) + ' F CFA', total: fmt(k.total) + ' F CFA',
+      fraisReste: fmt(k.fraisReste) + ' F CFA', frais: frais, jours: n.jours, dernier: cur.x ? cur.x.dernierVersement : null,
+      agent: sg.agent, fonction: sg.fonction
+    });
+    $('rlTexte').value = r.message;
+    $('rlSujet').value = r.sujet;
+    $('rlSujetBox').style.display = canal === 'email' ? '' : 'none';
+    var btn = $('rlAction');
+    btn.textContent = canal === 'email' ? '✉️ Envoyer l\u2019e-mail' : '💬 Ouvrir WhatsApp';
+    var info = (n.jours != null ? n.jours + ' jour(s) sans versement' : 'aucun versement enregistré' + (n.joursDossier != null ? ' (dossier ouvert il y a ' + n.joursDossier + ' j)' : ''))
+      + ' → niveau ' + n.niveau + ' : ' + RELANCE.libelleNiveau(n.niveau) + (n.auto ? ' (automatique)' : '');
+    if(cur.x && cur.x.joursDepuisEmail != null) info += ' · dernier e-mail de relance il y a ' + cur.x.joursDepuisEmail + ' j';
+    $('rlInfo').textContent = info;
+    var aide;
+    if(canal === 'email'){
+      aide = c.email ? 'L\u2019e-mail part depuis l\u2019application à ' + c.email + ' ; les réponses arrivent dans la boîte de l\u2019agence. Un même client ne peut recevoir qu\u2019un e-mail de relance tous les ' + DELAI + ' jours.' : '⚠️ Ce client n\u2019a pas d\u2019adresse e-mail enregistrée : ajoutez-la dans sa fiche, ou utilisez WhatsApp.';
+    } else {
+      aide = (numIntl(c.tel).length >= 11) ? 'Relisez, modifiez si besoin, puis appuyez sur « Ouvrir WhatsApp » : le message arrive tout prêt, il ne reste qu\u2019à l\u2019envoyer.' : '⚠️ Numéro de téléphone absent ou incomplet pour ce client.';
+    }
+    $('rlAide').textContent = aide;
+  };
+
+  window.rlFermer = function(){ var o = $('rlOverlay'); if(o) o.classList.remove('open'); };
+  window.rlCopier = function(){
+    var t = ($('rlCanal').value === 'email' ? 'Objet : ' + $('rlSujet').value + '\n\n' : '') + $('rlTexte').value;
+    try{
+      if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(function(){ msg('📋 Message copié.', 'success'); }); return; }
+    }catch(e){}
+    var ta = $('rlTexte'); ta.select(); try{ document.execCommand('copy'); msg('📋 Message copié.', 'success'); }catch(e){}
+  };
+
+  var enCours = false;
+  window.rlAgir = async function(){
+    if(!cur || enCours) return;
+    var c = cur.c, canal = $('rlCanal').value, texte = $('rlTexte').value.trim();
+    if(!texte){ msg('Le message est vide.', 'error'); return; }
+    if(canal === 'whatsapp'){
+      var d = numIntl(c.tel);
+      if(d.length < 11){ msg('Numéro de téléphone absent ou incomplet pour ce client.', 'error'); return; }
+      window.open('https://wa.me/' + d + '?text=' + encodeURIComponent(texte), '_blank', 'noopener');
+      return;
+    }
+    // e-mail
+    if(!c.email){ msg('Ce client n\u2019a pas d\u2019adresse e-mail enregistrée.', 'error'); return; }
+    var frais = $('rlObjet').value === 'frais';
+    var corps = { dossier: c.dossier, type: frais ? 'frais' : 'relance', sujet: $('rlSujet').value.trim(), message: texte, email: c.email };
+    var btn = $('rlAction'); enCours = true; btn.disabled = true; btn.textContent = 'Envoi…';
+    try{
+      var r;
+      try{
+        r = await apiFetch('/email/envoyer', { method: 'POST', body: JSON.stringify(corps) });
+      }catch(e){
+        if(/d[ée]j[àa] été envoyé/i.test(e.message || '')){
+          if(!window.confirm(e.message + '\n\nEnvoyer quand même un nouvel e-mail ?')) throw { annule: true };
+          r = await apiFetch('/email/envoyer', { method: 'POST', body: JSON.stringify(Object.assign({ force: true }, corps)) });
+        } else throw e;
+      }
+      msg(r && r.simulation ? '✉️ Envoi simulé (mode test : aucun e-mail réel n\u2019est parti).' : '✉️ E-mail envoyé à ' + c.email + '.', r && r.simulation ? 'info' : 'success');
+      chargerContexte(true);
+      rlFermer();
+    }catch(e){
+      if(!(e && e.annule)) msg('❌ ' + ((e && e.message) || 'Échec de l\u2019envoi.'), 'error');
+    }finally{
+      enCours = false; btn.disabled = false; rlRegenerer();
+    }
+  };
+
+  window.rlOuvrir = async function(dossier){
+    var c = (DATA.clients || []).find(function(x){ return x.dossier === dossier; });
+    if(!c){ msg('Dossier introuvable.', 'error'); return; }
+    creerModale();
+    var ctx = await chargerContexte(false);
+    cur = { c: c, x: ctx[c.dossier] || null, k: calc(c) };
+    $('rlQui').textContent = c.nom + ' — dossier ' + (c.dossier || '—') + ' — reste ' + fmt(cur.k.reste) + ' F';
+    $('rlCanal').value = (c.email && numIntl(c.tel).length < 11) ? 'email' : 'whatsapp';
+    $('rlNiveau').value = 'auto';
+    $('rlObjet').value = (cur.k.reste <= 0 && cur.k.fraisReste > 0) || (c.statutDossier === 'Réservé' && cur.k.fraisReste > 0) ? 'frais' : 'paiement';
+    var civ = String(c.civilite || '').trim();
+    var sel = $('rlCiv'); sel.value = civ; if(sel.value !== civ) sel.value = '';
+    rlRegenerer();
+    $('rlOverlay').classList.add('open');
+  };
+
+  // Bouton dans la colonne d'actions de la page Paiements (appelé par pmRendre)
+  window.rlBouton = function(c, k){
+    if(k.reste <= 0 && k.fraisReste <= 0) return '';
+    return '<button class="btn btn-sm btn-outline" style="white-space:nowrap" onclick="rlOuvrir(\'' + String(c.dossier||'').replace(/'/g,"\\'") + '\')">🔔 Relancer</button>';
+  };
 })();
 
 </script>
