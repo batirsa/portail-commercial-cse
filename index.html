@@ -853,7 +853,7 @@ textarea{resize:vertical;min-height:70px}
       <p class="form-hint" style="margin-bottom:16px">Document indicatif et non contractuel, utile pour présenter une simulation de prix et d'échéancier à un prospect avant l'enregistrement définitif de son dossier.</p>
 
       <div class="form-section">
-        <div class="form-section-title">👤 Prospect & bien concerné</div>
+        <div class="form-section-title">👤 Prospect</div>
         <div class="form-grid">
           <div class="form-group"><label>Nom du prospect</label><input id="pf_nom" placeholder="NOM Prénom(s)"></div>
           <div class="form-group"><label>Téléphone</label><input id="pf_tel" placeholder="+225 07 00 00 00 00"></div>
@@ -863,27 +863,30 @@ textarea{resize:vertical;min-height:70px}
               <option value="COLOMBE3">Cité Colombe 3</option>
             </select>
           </div>
-          <div class="form-group"><label>Type de bien *</label>
-            <select id="pf_type" onchange="pfTypeChange()"><option value="">Choisir...</option></select>
-          </div>
-          <div class="form-group"><label>Surface (m²)</label><input id="pf_surface" readonly style="background:#f7f8fa"></div>
-          <div class="form-group"><label>Quantité</label><input id="pf_qte" type="number" min="1" max="99" step="1" value="1" oninput="pfCalculer()"></div>
         </div>
-        <div id="pfLignes"></div>
-        <button class="btn btn-outline btn-sm" type="button" style="margin-top:6px" onclick="pfAjouterLigne()">➕ Ajouter un autre type d'appartement (achat groupé)</button>
       </div>
 
       <div class="form-section">
-        <div class="form-section-title">💰 Prix & modalités</div>
+        <div class="form-section-title">🏢 Appartements (un ou plusieurs types)</div>
+        <p class="form-hint" style="margin-bottom:8px">Pour chaque type : la quantité et les deux prix par appartement. Le coût total de chaque proposition est la somme des lignes.</p>
+        <div id="pfLignes"></div>
+        <button class="btn btn-outline btn-sm" type="button" style="margin-top:8px" onclick="pfAjouterLigne()">➕ Ajouter un type d'appartement</button>
+        <div id="pfOffreNote" class="form-hint" style="margin-top:8px"></div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">💰 Modalités (communes aux deux propositions)</div>
         <div class="form-grid">
-          <div class="form-group"><label>Prix du logement, par appartement (F CFA) *</label><input id="pf_prix" type="number" oninput="pfCalculer()" placeholder="75000000"></div>
-          <div class="form-group"><label>Frais de dossier (1 % du coût global)</label><input id="pf_frais" readonly style="background:#f7f8fa" placeholder="Calculé automatiquement"></div>
           <div class="form-group"><label>Remise achat groupé (facultatif)</label>
-            <div style="display:flex;gap:6px"><input id="pf_remise" type="number" min="0" step="any" oninput="pfCalculer()" placeholder="0" style="flex:1 1 auto;width:auto;min-width:0"><select id="pf_remiseU" onchange="pfCalculer()" style="flex:0 0 auto;width:78px"><option value="F">F CFA</option><option value="P">%</option></select></div>
+            <div style="display:flex;gap:6px"><input id="pf_remise" type="number" min="0" step="any" oninput="pfCalculer()" placeholder="0" style="flex:1 1 auto;width:auto;min-width:0"><select id="pf_remiseU" onchange="pfCalculer()" style="flex:0 0 auto;width:92px"><option value="F">F CFA</option><option value="P">%</option></select></div>
           </div>
-          <div class="form-group"><label>Apport initial (F CFA)</label><input id="pf_apport" type="number" oninput="pfCalculer()" placeholder="15000000"></div>
+          <div class="form-group"><label>Apport initial</label>
+            <div style="display:flex;gap:6px"><input id="pf_apport" type="number" min="0" step="any" oninput="pfCalculer()" placeholder="0" style="flex:1 1 auto;width:auto;min-width:0"><select id="pf_apportU" onchange="pfCalculer()" style="flex:0 0 auto;width:92px"><option value="F">F CFA</option><option value="P">%</option></select></div>
+          </div>
           <div class="form-group"><label>Nombre d'années *</label><input id="pf_annees" type="number" min="1" max="15" step="1" value="2" oninput="pfCalculer()"></div>
+          <div class="form-group"><label>Frais de dossier</label><input readonly style="background:#f7f8fa" value="1 % du coût de chaque proposition"></div>
         </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-top:8px"><input type="checkbox" id="pf_promo" checked style="width:auto" onchange="pfCalculer()"> Présenter aussi la proposition « Offre promo »</label>
       </div>
 
       <div id="pfApercu" style="background:#e8f0f7;border-radius:8px;padding:14px 18px;margin:6px 0 18px;display:none"></div>
@@ -2312,90 +2315,126 @@ async function supprimerLead(id){
 // document indicatif et non contractuel, indépendant du dossier client
 // (utile avant même la création d'un dossier).
 // ─────────────────────────────────────────────────────────────────
-function initProforma(){
-  document.getElementById('pf_projet').value = currentProjet;
-  pfProjetChange();
-}
-
-function pfProjetChange(){
-  const projet = document.getElementById('pf_projet').value;
-  const sel = document.getElementById('pf_type');
-  const codes = TYPES_PAR_PROJET[projet] || Object.keys(TYPES);
-  sel.innerHTML = '<option value="">Choisir...</option>' + codes.map(t=>{
-    const inf = TYPES[t];
-    const libelle = t.startsWith('COL-') ? t.replace('COL-','').replace('PH','Penthouse — ') : (t.startsWith('PH') ? t.replace('PH','Penthouse — ') : t);
-    return `<option value="${t}">${libelle} — ${inf.nb} pièces ${inf.surface} m²</option>`;
-  }).join('');
-  pfReset(true);
-}
-
-function pfTypeChange(){
-  const t = document.getElementById('pf_type').value;
-  const inf = TYPES[t];
-  if(!inf){ document.getElementById('pf_surface').value=''; return; }
-  document.getElementById('pf_surface').value = inf.surface;
-  if(!document.getElementById('pf_prix').value && inf.prix){
-    document.getElementById('pf_prix').value = inf.prix;
-  }
-  pfCalculer();
-}
+// ─────────────────────────────────────────────────────────────────
+// FACTURE PROFORMA — deux propositions (Offre promo / Coût initial), un ou plusieurs
+// types d'appartements ; coût total = somme des lignes ; frais de dossier = 1 % du coût.
+// Document indicatif et non contractuel, indépendant du dossier client.
+// ─────────────────────────────────────────────────────────────────
+// p = prix de l'offre promo, i = coût initial (par appartement). Mis à jour depuis le serveur quand il répond.
+const PF_PRIX = {
+  CSE: { F2:{p:23000000,i:32000000}, F3:{p:38000000,i:52000000}, F4:{p:57000000,i:75000000} },
+  COLOMBE3: { 'COL-F4':{p:65000000,i:75000000} }
+};
+let PF_OFFRE = null;
 
 function pfLibelle(type){
   return type.startsWith('COL-') ? type.replace('COL-','').replace('PH','Penthouse — ') : (type.startsWith('PH') ? type.replace('PH','Penthouse — ') : type);
 }
+function pfPrixDefaut(projet, type){
+  const x = (PF_PRIX[projet]||{})[type];
+  return x ? { p:x.p, i:x.i } : { p:0, i:(TYPES[type]&&TYPES[type].prix)||0 };
+}
 
-// Lignes d'appartements : la 1re (champs historiques) + les lignes ajoutées pour un achat groupé
+async function pfChargerOffre(){
+  try{
+    const o = await apiFetch('/clients/offre65/places');
+    PF_OFFRE = o;
+    ['F2','F3','F4'].forEach(function(t){
+      const x = o && o.types && o.types[t];
+      if(x && x.prixPromo && x.prixNormal) PF_PRIX.CSE[t] = { p:x.prixPromo, i:x.prixNormal };
+    });
+  }catch(e){}
+  pfMajNote();
+}
+function pfMajNote(){
+  const z = document.getElementById('pfOffreNote'); if(!z) return;
+  if(PF_OFFRE && PF_OFFRE.dateLimite){
+    const d = new Date(PF_OFFRE.dateLimite+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+    z.textContent = PF_OFFRE.terminee ? '⚠️ Le serveur indique que l\u2019offre promo est terminée (fin le '+d+'). Les prix promo restent modifiables si elle est prolongée.' : 'Offre promo valable jusqu\u2019au '+d+'.';
+  } else z.textContent = '';
+}
+
+function initProforma(){
+  document.getElementById('pf_projet').value = currentProjet;
+  pfProjetChange();
+  pfChargerOffre();
+}
+
+function pfProjetChange(){
+  pfReset(true);
+}
+
+function pfOptionsTypes(){
+  const projet = document.getElementById('pf_projet').value;
+  const codes = TYPES_PAR_PROJET[projet] || Object.keys(TYPES);
+  return '<option value="">Choisir...</option>' + codes.map(function(t){
+    const inf = TYPES[t];
+    return '<option value="'+t+'">'+pfLibelle(t)+' — '+inf.nb+' pièces '+inf.surface+' m²</option>';
+  }).join('');
+}
+
+function pfAjouterLigne(){
+  const d = document.createElement('div');
+  d.className = 'pf-ligne';
+  d.style.cssText = 'display:grid;grid-template-columns:2fr 70px 1.2fr 1.2fr auto;gap:8px;align-items:end;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)';
+  d.innerHTML =
+    '<div class="form-group"><label>Type de bien *</label><select class="pf-t" onchange="pfLigneType(this)">'+pfOptionsTypes()+'</select></div>'+
+    '<div class="form-group"><label>Qté</label><input class="pf-q" type="number" min="1" max="99" step="1" value="1" oninput="pfCalculer()"></div>'+
+    '<div class="form-group"><label>Prix offre promo</label><input class="pf-pp" type="number" oninput="pfCalculer()" placeholder="F CFA"></div>'+
+    '<div class="form-group"><label>Prix coût initial</label><input class="pf-pi" type="number" oninput="pfCalculer()" placeholder="F CFA"></div>'+
+    '<div class="form-group"><button class="btn btn-outline btn-sm" type="button" title="Retirer cette ligne" onclick="this.closest(\'.pf-ligne\').remove();pfCalculer()">🗑</button></div>';
+  document.getElementById('pfLignes').appendChild(d);
+  return d;
+}
+
+function pfLigneType(sel){
+  const l = sel.closest('.pf-ligne');
+  const x = pfPrixDefaut(document.getElementById('pf_projet').value, sel.value);
+  l.querySelector('.pf-pp').value = x.p || '';
+  l.querySelector('.pf-pi').value = x.i || '';
+  pfCalculer();
+}
+
 function pfLots(){
   const lots = [];
-  const t1 = document.getElementById('pf_type').value;
-  const p1 = parseFloat(document.getElementById('pf_prix').value)||0;
-  const q1 = Math.max(1, parseInt(document.getElementById('pf_qte').value)||1);
-  if(t1 || p1) lots.push({ type:t1, qte:q1, prix:p1 });
   document.querySelectorAll('#pfLignes .pf-ligne').forEach(function(l){
-    const t = l.querySelector('.pf-t').value;
-    const p = parseFloat(l.querySelector('.pf-p').value)||0;
+    const type = l.querySelector('.pf-t').value;
+    const p = parseFloat(l.querySelector('.pf-pp').value)||0;
+    const i = parseFloat(l.querySelector('.pf-pi').value)||0;
     const q = Math.max(1, parseInt(l.querySelector('.pf-q').value)||1);
-    if(t || p) lots.push({ type:t, qte:q, prix:p });
+    if(type || p || i) lots.push({ type:type, qte:q, p:p, i:i });
   });
   return lots;
 }
 
-function pfAjouterLigne(){
-  const projet = document.getElementById('pf_projet').value;
-  const codes = TYPES_PAR_PROJET[projet] || Object.keys(TYPES);
-  const opts = '<option value="">Choisir...</option>' + codes.map(function(t){
-    const inf = TYPES[t];
-    return '<option value="'+t+'">'+pfLibelle(t)+' — '+inf.nb+' pièces '+inf.surface+' m²</option>';
-  }).join('');
-  const d = document.createElement('div');
-  d.className = 'pf-ligne form-grid';
-  d.style.cssText = 'margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);align-items:end';
-  d.innerHTML =
-    '<div class="form-group"><label>Type de bien</label><select class="pf-t" onchange="pfLigneType(this)">'+opts+'</select></div>'+
-    '<div class="form-group"><label>Quantité</label><input class="pf-q" type="number" min="1" max="99" step="1" value="1" oninput="pfCalculer()"></div>'+
-    '<div class="form-group"><label>Prix par appartement (F CFA)</label><input class="pf-p" type="number" oninput="pfCalculer()"></div>'+
-    '<div class="form-group"><button class="btn btn-outline btn-sm" type="button" onclick="this.closest(\'.pf-ligne\').remove();pfCalculer()">🗑 Retirer</button></div>';
-  document.getElementById('pfLignes').appendChild(d);
+// Une proposition : somme des lignes, remise, frais (1 %), apport, échéancier
+function pfProposition(lots, cle){
+  const brut = lots.reduce(function(s,l){ return s + l.qte*l[cle]; }, 0);
+  const rv = parseFloat(document.getElementById('pf_remise').value)||0;
+  const rpct = document.getElementById('pf_remiseU').value === 'P';
+  const remise = Math.min(brut, Math.max(0, rpct ? Math.round(brut*Math.min(100,rv)/100) : rv));
+  const net = brut - remise;
+  const av = parseFloat(document.getElementById('pf_apport').value)||0;
+  const apct = document.getElementById('pf_apportU').value === 'P';
+  const apport = Math.min(net, Math.max(0, apct ? Math.round(net*Math.min(100,av)/100) : av));
+  const annees = Math.max(1, parseInt(document.getElementById('pf_annees').value)||1);
+  const nbMois = annees*12;
+  const reste = net - apport;
+  const mensualite = Math.floor(reste/nbMois);
+  const dernier = reste - mensualite*(nbMois-1);
+  return { brut:brut, remise:remise, remisePct: rpct ? Math.min(100,rv) : null, net:net, frais:Math.round(net*0.01),
+           apport:apport, apportPct: apct ? Math.min(100,av) : null, annees:annees, nbMois:nbMois, reste:reste, mensualite:mensualite, dernier:dernier };
 }
 
-function pfLigneType(sel){
-  const l = sel.closest('.pf-ligne'), inf = TYPES[sel.value], p = l.querySelector('.pf-p');
-  if(inf && inf.prix && !p.value) p.value = inf.prix;
-  pfCalculer();
-}
-
-// Totaux de l'achat (un ou plusieurs appartements)
 function pfTotaux(){
   const lots = pfLots();
-  const nbAppart = lots.reduce(function(s,l){ return s + l.qte; }, 0);
-  const brut = lots.reduce(function(s,l){ return s + l.qte*l.prix; }, 0);
-  const rv = parseFloat(document.getElementById('pf_remise').value)||0;
-  const pct = document.getElementById('pf_remiseU').value === 'P';
-  const remise = Math.min(brut, Math.max(0, pct ? Math.round(brut*Math.min(100,rv)/100) : rv));
-  const net = brut - remise;
-  const fraisTotal = Math.round(net * 0.01);   // frais de dossier = 1 % du coût global (prix net)
-  return { lots:lots, nbAppart:nbAppart, brut:brut, remise:remise, remisePct:pct ? Math.min(100,rv) : null,
-           net:net, fraisTotal:fraisTotal };
+  return {
+    lots: lots,
+    nbAppart: lots.reduce(function(s,l){ return s + l.qte; }, 0),
+    avecPromo: document.getElementById('pf_promo').checked,
+    P: pfProposition(lots,'p'),
+    I: pfProposition(lots,'i')
+  };
 }
 
 function pfReset(garderProspect){
@@ -2403,87 +2442,96 @@ function pfReset(garderProspect){
     document.getElementById('pf_nom').value='';
     document.getElementById('pf_tel').value='';
   }
-  document.getElementById('pf_type').value='';
-  document.getElementById('pf_surface').value='';
-  document.getElementById('pf_qte').value=1;
-  document.getElementById('pf_prix').value='';
-  document.getElementById('pf_frais').value='';
   document.getElementById('pf_remise').value='';
   document.getElementById('pf_remiseU').value='F';
   document.getElementById('pf_apport').value='';
+  document.getElementById('pf_apportU').value='F';
   document.getElementById('pf_annees').value=2;
+  document.getElementById('pf_promo').checked=true;
   document.getElementById('pfLignes').innerHTML='';
+  pfAjouterLigne();
   document.getElementById('pfApercu').style.display='none';
+  pfMajNote();
 }
 
-// Calcule l'échéancier sur la durée choisie (en années → mensualités égales,
-// le dernier mois absorbant l'arrondi pour que la somme tombe juste).
-// Pour un achat groupé : un seul échéancier sur le total net (remise déduite).
-function pfCalculerEcheancier(){
-  const T = pfTotaux();
-  const prix = T.net;
-  const apport = parseFloat(document.getElementById('pf_apport').value)||0;
-  const annees = Math.max(1, parseInt(document.getElementById('pf_annees').value)||1);
-  const nbMois = annees*12;
-  const reste = Math.max(0, prix-apport);
-  const mensualite = nbMois ? Math.floor(reste/nbMois) : 0;
-  const dernierMois = reste - mensualite*(nbMois-1);
-  return { prix, apport, annees, nbMois, reste, mensualite, dernierMois };
+function pfCarteApercu(titre, couleur, x){
+  return '<div style="flex:1;min-width:230px;background:#fff;border-radius:8px;padding:12px 14px;border-top:4px solid '+couleur+'">'+
+    '<div style="font-weight:800;color:'+couleur+';margin-bottom:6px">'+titre+'</div>'+
+    '<div style="font-size:12.5px;line-height:1.7">Coût total : <b>'+fmt(x.net)+' F</b>'+(x.remise?' <span style="color:#1a7a4a">(remise '+fmt(x.remise)+' F)</span>':'')+'<br>'+
+    'Frais de dossier (1 %) : <b>'+fmt(x.frais)+' F</b><br>Apport : <b>'+fmt(x.apport)+' F</b><br>Reste à payer : <b>'+fmt(x.reste)+' F</b><br>'+
+    'Mensualité ('+x.nbMois+' mois) : <b style="color:#1a7a4a;font-size:15px">'+fmt(x.mensualite)+' F</b></div></div>';
 }
 
 function pfCalculer(){
-  const d = pfCalculerEcheancier();
   const T = pfTotaux();
   const zone = document.getElementById('pfApercu');
-  document.getElementById('pf_frais').value = T.fraisTotal ? fmt(T.fraisTotal) + ' F CFA' : '';
-  if(!d.prix){ zone.style.display='none'; return; }
+  if(!T.I.brut && !T.P.brut){ zone.style.display='none'; return; }
   zone.style.display='block';
-  const groupe = T.nbAppart > 1;
-  zone.innerHTML = `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;font-size:13px">
-      ${groupe ? `<div><div style="color:var(--gray);font-size:11px">APPARTEMENTS</div><div style="font-weight:800;color:#00294d;font-size:16px">${T.nbAppart}</div></div>
-      <div><div style="color:var(--gray);font-size:11px">PRIX TOTAL${T.remise?' (APRÈS REMISE)':''}</div><div style="font-weight:800;color:#00294d;font-size:16px">${fmt(d.prix)} F</div></div>` : ''}
-      <div><div style="color:var(--gray);font-size:11px">RESTE À PAYER</div><div style="font-weight:800;color:#00294d;font-size:16px">${fmt(d.reste)} F</div></div>
-      <div><div style="color:var(--gray);font-size:11px">DURÉE</div><div style="font-weight:800;color:#00294d;font-size:16px">${d.annees} an${d.annees>1?'s':''} (${d.nbMois} mois)</div></div>
-      <div><div style="color:var(--gray);font-size:11px">MENSUALITÉ</div><div style="font-weight:800;color:#1a7a4a;font-size:16px">${fmt(d.mensualite)} F</div></div>
-      <div><div style="color:var(--gray);font-size:11px">FRAIS DE DOSSIER (1 %)</div><div style="font-weight:800;color:#00294d;font-size:16px">${fmt(T.fraisTotal)} F</div></div>
-    </div>`;
+  let h = '<div style="display:flex;gap:12px;flex-wrap:wrap">';
+  if(T.avecPromo) h += pfCarteApercu('🏷️ Proposition 1 — Offre promo', '#f36f00', T.P);
+  h += pfCarteApercu((T.avecPromo?'Proposition 2 — ':'')+'Coût initial', '#00294d', T.I);
+  h += '</div>';
+  if(T.avecPromo && T.I.net > T.P.net) h += '<div style="margin-top:8px;font-size:12.5px;font-weight:700;color:#1a7a4a">Économie avec l\u2019offre promo : '+fmt(T.I.net - T.P.net)+' F CFA</div>';
+  zone.innerHTML = h;
 }
 
 async function genererProforma(){
   const nom = document.getElementById('pf_nom').value.trim();
-  const type = document.getElementById('pf_type').value;
-  const d = pfCalculerEcheancier();
   const T = pfTotaux();
-  if(!type){ toast('Choisissez un type de bien.','danger'); return; }
+  if(!T.lots.length){ toast('Ajoutez au moins un type d\u2019appartement.','danger'); return; }
   if(T.lots.some(function(l){ return !l.type; })){ toast('Choisissez le type de bien de chaque ligne (ou retirez la ligne vide).','danger'); return; }
-  if(T.lots.some(function(l){ return !l.prix; })){ toast('Le prix du logement est obligatoire pour chaque ligne.','danger'); return; }
-  if(!d.prix){ toast('Le prix du logement est obligatoire.','danger'); return; }
-  const groupe = T.nbAppart > 1;
+  if(T.lots.some(function(l){ return !l.i; })){ toast('Indiquez le prix « coût initial » de chaque ligne.','danger'); return; }
+  if(T.avecPromo && T.lots.some(function(l){ return !l.p; })){ toast('Indiquez le prix « offre promo » de chaque ligne, ou décochez la proposition promo.','danger'); return; }
 
   const numProforma = 'PRO-'+new Date().getFullYear()+'-'+String(Date.now()).slice(-5);
   const dateEdit = new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const dateValidite = new Date(Date.now()+30*24*60*60*1000).toLocaleDateString('fr-FR');
-  const inf = TYPES[type] || {nb:'?',surface:'?'};
-  const libelleType = pfLibelle(type);
-  const frais = T.fraisTotal;
-  const lignesLots = T.lots.map(function(l){
-    const i = TYPES[l.type] || {nb:'?',surface:'?'};
-    return `<tr><td>${pfLibelle(l.type)} — ${i.nb} pièces</td><td style="text-align:center">${i.surface} m²</td><td style="text-align:center">${l.qte}</td><td style="text-align:right">${fmt(l.prix)} F</td><td style="text-align:right;font-weight:700">${fmt(l.prix*l.qte)} F</td></tr>`;
-  }).join('');
-  const tableLots = groupe ? `
-    <p style="font-size:10pt;font-weight:700;color:#00294d;margin-top:14px">Achat groupé — ${T.nbAppart} appartements :</p>
-    <table class="echeancier-table">
-      <thead><tr><th style="text-align:left">Désignation</th><th>Surface</th><th>Qté</th><th>Prix unitaire</th><th>Total</th></tr></thead>
-      <tbody>${lignesLots}</tbody>
-    </table>` : '';
-  const ligneTypeInfo = groupe ? '' : `<tr><td style="font-weight:700">Type de bien</td><td>${libelleType} — ${inf.nb} pièces sur ${inf.surface} m²</td></tr>`;
+  const groupe = T.nbAppart > 1;
+  const promo = T.avecPromo;
+  const promoNote = (promo && PF_OFFRE && PF_OFFRE.dateLimite && !PF_OFFRE.terminee) ? 'Le prix « Offre promo » est valable jusqu\u2019au '+new Date(PF_OFFRE.dateLimite+'T12:00:00').toLocaleDateString('fr-FR')+'. ' : '';
+  const projet = document.getElementById('pf_projet').value;
+  const th = 'style="background:#00294d;color:#fff;font-size:8.5pt;padding:6px"';
+  const thP = 'style="background:#f36f00;color:#fff;font-size:8.5pt;padding:6px"';
 
-  let lignesEcheancier = '';
-  for(let i=1;i<=d.nbMois;i++){
-    const montant = (i===d.nbMois) ? d.dernierMois : d.mensualite;
-    lignesEcheancier += `<tr><td style="text-align:center;font-weight:700;color:#00294d">${i}${i===1?'er':'ème'}</td><td style="font-weight:600;color:#1a7a4a">${fmt(montant)} F CFA</td></tr>`;
+  // Tableau des appartements : prix de chaque type, total = somme des lignes
+  const lignes = T.lots.map(function(l){
+    const inf = TYPES[l.type] || {nb:'?',surface:'?'};
+    return '<tr><td>'+pfLibelle(l.type)+' — '+inf.nb+' pièces</td><td style="text-align:center">'+inf.surface+' m²</td><td style="text-align:center">'+l.qte+'</td>'+
+      (promo ? '<td style="text-align:right">'+fmt(l.p)+' F</td><td style="text-align:right;font-weight:700">'+fmt(l.p*l.qte)+' F</td>' : '')+
+      '<td style="text-align:right">'+fmt(l.i)+' F</td><td style="text-align:right;font-weight:700">'+fmt(l.i*l.qte)+' F</td></tr>';
+  }).join('');
+  const totalRow = '<tr style="background:#f3f6fa;font-weight:800"><td colspan="3">TOTAL — '+T.nbAppart+' appartement'+(T.nbAppart>1?'s':'')+'</td>'+
+    (promo ? '<td></td><td style="text-align:right;color:#a35200">'+fmt(T.P.brut)+' F</td>' : '')+'<td></td><td style="text-align:right;color:#00294d">'+fmt(T.I.brut)+' F</td></tr>';
+  const tableLots = '<table class="echeancier-table" style="margin-top:14px"><thead><tr>'+
+    '<th '+th+' style="text-align:left">Désignation</th><th '+th+'>Surface</th><th '+th+'>Qté</th>'+
+    (promo ? '<th '+thP+'>Offre promo<br>prix unitaire</th><th '+thP+'>Offre promo<br>total</th>' : '')+
+    '<th '+th+'>Coût initial<br>prix unitaire</th><th '+th+'>Coût initial<br>total</th></tr></thead><tbody>'+lignes+totalRow+'</tbody></table>';
+
+  // Une proposition = un encadré
+  const encadre = function(titre, couleur, x){
+    return '<div class="prix-box" style="flex:1;border-color:'+couleur+';margin:0">'+
+      '<div style="font-weight:800;color:'+couleur+';font-size:11pt;margin-bottom:6px">'+titre+'</div>'+
+      '<div><strong>Coût total :</strong> <span style="'+(x.remise?'':'font-size:13pt;font-weight:800;color:#00294d')+'">'+fmt(x.brut)+' F CFA</span></div>'+
+      (x.remise ? '<div style="margin-top:3px"><strong>Remise'+(x.remisePct!=null?' ('+x.remisePct+' %)':'')+' :</strong> <span style="color:#1a7a4a;font-weight:700">− '+fmt(x.remise)+' F CFA</span></div>' : '')+
+      (x.remise ? '<div style="margin-top:3px"><strong>Montant à payer :</strong> <span style="font-size:13pt;font-weight:800;color:#00294d">'+fmt(x.net)+' F CFA</span></div>' : '')+
+      '<div style="margin-top:3px"><strong>Frais de dossier (1 %) :</strong> '+fmt(x.frais)+' F CFA</div>'+
+      '<div style="margin-top:3px"><strong>Apport initial :</strong> <span style="color:#1a7a4a;font-weight:700">'+fmt(x.apport)+' F CFA</span>'+(x.apportPct!=null?' ('+x.apportPct+' %)':'')+'</div>'+
+      '<div style="margin-top:3px"><strong>Reste à financer :</strong> <span style="color:#a32d2d;font-weight:700">'+fmt(x.reste)+' F CFA</span></div>'+
+      '<div style="margin-top:3px"><strong>Mensualité :</strong> <span style="color:#1a7a4a;font-weight:800">'+fmt(x.mensualite)+' F CFA</span> × '+x.nbMois+' mois</div></div>';
+  };
+  const boites = '<div style="display:flex;gap:10px;margin:14px 0">'+(promo ? encadre('PROPOSITION 1 — OFFRE PROMO','#f36f00',T.P) : '')+encadre((promo?'PROPOSITION 2 — ':'')+'COÛT INITIAL','#00294d',T.I)+'</div>'+
+    ((promo && T.I.net > T.P.net) ? '<div style="font-size:10.5pt;font-weight:700;color:#1a7a4a;text-align:center;margin-bottom:4px">Économie avec l\u2019offre promo : '+fmt(T.I.net - T.P.net)+' F CFA</div>' : '');
+
+  // Échéancier : une colonne par proposition
+  const I = T.I, P = T.P;
+  let lignesEch = '';
+  for(let m=1; m<=I.nbMois; m++){
+    lignesEch += '<tr><td style="text-align:center;font-weight:700;color:#00294d">'+m+(m===1?'er':'ème')+'</td>'+
+      (promo ? '<td style="font-weight:600;color:#a35200">'+fmt(m===P.nbMois?P.dernier:P.mensualite)+' F CFA</td>' : '')+
+      '<td style="font-weight:600;color:#1a7a4a">'+fmt(m===I.nbMois?I.dernier:I.mensualite)+' F CFA</td></tr>';
   }
+  const echeancier = '<p style="font-size:10pt;font-weight:700;color:#00294d;margin-top:16px">Simulation d\u2019échéancier sur '+I.annees+' an'+(I.annees>1?'s':'')+' :</p>'+
+    '<table class="echeancier-table"><thead><tr><th '+th+' style="width:100px">Mensualité</th>'+(promo?'<th '+thP+'>Offre promo</th>':'')+'<th '+th+'>Coût initial</th></tr></thead><tbody>'+lignesEch+'</tbody></table>';
 
   const html = `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><title>Facture Proforma — ${nom||'Prospect'}</title>
@@ -2523,27 +2571,13 @@ async function genererProforma(){
     <table class="info-table">
       <tr><td style="width:35%;font-weight:700">Prospect</td><td>${nom||'……………………………'}</td></tr>
       <tr><td style="font-weight:700">Téléphone</td><td>${document.getElementById('pf_tel').value||'……………………………'}</td></tr>
-      <tr><td style="font-weight:700">Programme</td><td>${NOMS_PROJET[document.getElementById('pf_projet').value]||'Cité Sainte-Élisabeth'} — San-Pedro</td></tr>
-      ${ligneTypeInfo}
+      <tr><td style="font-weight:700">Programme</td><td>${NOMS_PROJET[projet]||'Cité Sainte-Élisabeth'} — San-Pedro</td></tr>
     </table>
     ${tableLots}
+    ${boites}
+    ${echeancier}
 
-    <div class="prix-box">
-      ${groupe ? `<div><strong>Prix total des ${T.nbAppart} appartements :</strong> ${fmt(T.brut)} F CFA</div>` : ''}
-      ${groupe && T.remise ? `<div style="margin-top:4px"><strong>Remise achat groupé${T.remisePct!=null?' ('+T.remisePct+' %)':''} :</strong> <span style="color:#1a7a4a;font-weight:700">− ${fmt(T.remise)} F CFA</span></div>` : ''}
-      <div style="margin-top:${groupe?'4':'0'}px"><strong>${groupe ? 'Prix net à payer' : 'Prix du logement'} :</strong> <span style="font-size:14pt;font-weight:800;color:#00294d">${fmt(d.prix)} F CFA</span></div>
-      ${frais?`<div style="margin-top:4px"><strong>Frais de dossier (1 % du coût global) :</strong> ${fmt(frais)} F CFA</div>`:''}
-      <div style="margin-top:4px"><strong>Apport initial :</strong> <span style="color:#1a7a4a;font-weight:700">${fmt(d.apport)} F CFA</span> &nbsp;&nbsp; <strong>Reste à financer :</strong> <span style="color:#a32d2d;font-weight:700">${fmt(d.reste)} F CFA</span></div>
-      <div style="margin-top:4px"><strong>Durée souhaitée :</strong> ${d.annees} an${d.annees>1?'s':''} (${d.nbMois} mensualités)</div>
-    </div>
-
-    <p style="font-size:10pt;font-weight:700;color:#00294d;margin-top:16px">Simulation d'échéancier sur ${d.annees} an${d.annees>1?'s':''} :</p>
-    <table class="echeancier-table">
-      <thead><tr><th style="width:100px">Mensualité</th><th>Montant estimé</th></tr></thead>
-      <tbody>${lignesEcheancier}</tbody>
-    </table>
-
-    <p style="font-size:9pt;color:#666;margin-top:10px">Cette simulation est fournie à titre purement indicatif et ne constitue ni une offre ferme, ni un engagement contractuel de la part de BATIR S.A. Le prix, l'apport initial et l'échéancier définitifs seront fixés lors de la signature du dossier de souscription officiel.</p>
+    <p style="font-size:9pt;color:#666;margin-top:10px">${promoNote}Cette simulation est fournie à titre purement indicatif et ne constitue ni une offre ferme, ni un engagement contractuel de la part de BATIR S.A. Le prix, l'apport initial et l'échéancier définitifs seront fixés lors de la signature du dossier de souscription officiel.</p>
 
     <div class="footer-bar">
       Siège Social : Cocody Riviera-Attoban ESPACE KAYLA 1<sup>er</sup> Etage, Appartement n°2 – 06 BP 1975 Abidjan 06
