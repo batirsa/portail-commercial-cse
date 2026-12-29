@@ -877,7 +877,7 @@ textarea{resize:vertical;min-height:70px}
         <div class="form-section-title">💰 Prix & modalités</div>
         <div class="form-grid">
           <div class="form-group"><label>Prix du logement, par appartement (F CFA) *</label><input id="pf_prix" type="number" oninput="pfCalculer()" placeholder="75000000"></div>
-          <div class="form-group"><label>Frais de dossier, par appartement (F CFA)</label><input id="pf_frais" type="number" value="200000" oninput="pfCalculer()"></div>
+          <div class="form-group"><label>Frais de dossier (1 % du coût global)</label><input id="pf_frais" readonly style="background:#f7f8fa" placeholder="Calculé automatiquement"></div>
           <div class="form-group"><label>Remise achat groupé (facultatif)</label>
             <div style="display:flex;gap:6px"><input id="pf_remise" type="number" min="0" step="any" oninput="pfCalculer()" placeholder="0" style="flex:1 1 auto;width:auto;min-width:0"><select id="pf_remiseU" onchange="pfCalculer()" style="flex:0 0 auto;width:78px"><option value="F">F CFA</option><option value="P">%</option></select></div>
           </div>
@@ -2392,9 +2392,10 @@ function pfTotaux(){
   const rv = parseFloat(document.getElementById('pf_remise').value)||0;
   const pct = document.getElementById('pf_remiseU').value === 'P';
   const remise = Math.min(brut, Math.max(0, pct ? Math.round(brut*Math.min(100,rv)/100) : rv));
-  const fraisUnit = parseFloat(document.getElementById('pf_frais').value)||0;
+  const net = brut - remise;
+  const fraisTotal = Math.round(net * 0.01);   // frais de dossier = 1 % du coût global (prix net)
   return { lots:lots, nbAppart:nbAppart, brut:brut, remise:remise, remisePct:pct ? Math.min(100,rv) : null,
-           net:brut-remise, fraisUnit:fraisUnit, fraisTotal:fraisUnit*nbAppart };
+           net:net, fraisTotal:fraisTotal };
 }
 
 function pfReset(garderProspect){
@@ -2406,7 +2407,7 @@ function pfReset(garderProspect){
   document.getElementById('pf_surface').value='';
   document.getElementById('pf_qte').value=1;
   document.getElementById('pf_prix').value='';
-  document.getElementById('pf_frais').value=FRAIS_DEF;
+  document.getElementById('pf_frais').value='';
   document.getElementById('pf_remise').value='';
   document.getElementById('pf_remiseU').value='F';
   document.getElementById('pf_apport').value='';
@@ -2434,6 +2435,7 @@ function pfCalculer(){
   const d = pfCalculerEcheancier();
   const T = pfTotaux();
   const zone = document.getElementById('pfApercu');
+  document.getElementById('pf_frais').value = T.fraisTotal ? fmt(T.fraisTotal) + ' F CFA' : '';
   if(!d.prix){ zone.style.display='none'; return; }
   zone.style.display='block';
   const groupe = T.nbAppart > 1;
@@ -2444,7 +2446,7 @@ function pfCalculer(){
       <div><div style="color:var(--gray);font-size:11px">RESTE À PAYER</div><div style="font-weight:800;color:#00294d;font-size:16px">${fmt(d.reste)} F</div></div>
       <div><div style="color:var(--gray);font-size:11px">DURÉE</div><div style="font-weight:800;color:#00294d;font-size:16px">${d.annees} an${d.annees>1?'s':''} (${d.nbMois} mois)</div></div>
       <div><div style="color:var(--gray);font-size:11px">MENSUALITÉ</div><div style="font-weight:800;color:#1a7a4a;font-size:16px">${fmt(d.mensualite)} F</div></div>
-      ${groupe ? `<div><div style="color:var(--gray);font-size:11px">FRAIS DE DOSSIER (${T.nbAppart} × ${fmt(T.fraisUnit)})</div><div style="font-weight:800;color:#00294d;font-size:16px">${fmt(T.fraisTotal)} F</div></div>` : ''}
+      <div><div style="color:var(--gray);font-size:11px">FRAIS DE DOSSIER (1 %)</div><div style="font-weight:800;color:#00294d;font-size:16px">${fmt(T.fraisTotal)} F</div></div>
     </div>`;
 }
 
@@ -2530,7 +2532,7 @@ async function genererProforma(){
       ${groupe ? `<div><strong>Prix total des ${T.nbAppart} appartements :</strong> ${fmt(T.brut)} F CFA</div>` : ''}
       ${groupe && T.remise ? `<div style="margin-top:4px"><strong>Remise achat groupé${T.remisePct!=null?' ('+T.remisePct+' %)':''} :</strong> <span style="color:#1a7a4a;font-weight:700">− ${fmt(T.remise)} F CFA</span></div>` : ''}
       <div style="margin-top:${groupe?'4':'0'}px"><strong>${groupe ? 'Prix net à payer' : 'Prix du logement'} :</strong> <span style="font-size:14pt;font-weight:800;color:#00294d">${fmt(d.prix)} F CFA</span></div>
-      ${frais?`<div style="margin-top:4px"><strong>Frais de dossier :</strong> ${groupe ? T.nbAppart+' × '+fmt(T.fraisUnit)+' = ' : ''}${fmt(frais)} F CFA</div>`:''}
+      ${frais?`<div style="margin-top:4px"><strong>Frais de dossier (1 % du coût global) :</strong> ${fmt(frais)} F CFA</div>`:''}
       <div style="margin-top:4px"><strong>Apport initial :</strong> <span style="color:#1a7a4a;font-weight:700">${fmt(d.apport)} F CFA</span> &nbsp;&nbsp; <strong>Reste à financer :</strong> <span style="color:#a32d2d;font-weight:700">${fmt(d.reste)} F CFA</span></div>
       <div style="margin-top:4px"><strong>Durée souhaitée :</strong> ${d.annees} an${d.annees>1?'s':''} (${d.nbMois} mensualités)</div>
     </div>
