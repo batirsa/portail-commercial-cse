@@ -867,14 +867,20 @@ textarea{resize:vertical;min-height:70px}
             <select id="pf_type" onchange="pfTypeChange()"><option value="">Choisir...</option></select>
           </div>
           <div class="form-group"><label>Surface (m²)</label><input id="pf_surface" readonly style="background:#f7f8fa"></div>
+          <div class="form-group"><label>Quantité</label><input id="pf_qte" type="number" min="1" max="99" step="1" value="1" oninput="pfCalculer()"></div>
         </div>
+        <div id="pfLignes"></div>
+        <button class="btn btn-outline btn-sm" type="button" style="margin-top:6px" onclick="pfAjouterLigne()">➕ Ajouter un autre type d'appartement (achat groupé)</button>
       </div>
 
       <div class="form-section">
         <div class="form-section-title">💰 Prix & modalités</div>
         <div class="form-grid">
-          <div class="form-group"><label>Prix du logement (F CFA) *</label><input id="pf_prix" type="number" oninput="pfCalculer()" placeholder="75000000"></div>
-          <div class="form-group"><label>Frais de dossier (F CFA)</label><input id="pf_frais" type="number" value="200000" oninput="pfCalculer()"></div>
+          <div class="form-group"><label>Prix du logement, par appartement (F CFA) *</label><input id="pf_prix" type="number" oninput="pfCalculer()" placeholder="75000000"></div>
+          <div class="form-group"><label>Frais de dossier, par appartement (F CFA)</label><input id="pf_frais" type="number" value="200000" oninput="pfCalculer()"></div>
+          <div class="form-group"><label>Remise achat groupé (facultatif)</label>
+            <div style="display:flex;gap:6px"><input id="pf_remise" type="number" min="0" step="any" oninput="pfCalculer()" placeholder="0" style="flex:1 1 auto;width:auto;min-width:0"><select id="pf_remiseU" onchange="pfCalculer()" style="flex:0 0 auto;width:78px"><option value="F">F CFA</option><option value="P">%</option></select></div>
+          </div>
           <div class="form-group"><label>Apport initial (F CFA)</label><input id="pf_apport" type="number" oninput="pfCalculer()" placeholder="15000000"></div>
           <div class="form-group"><label>Nombre d'années *</label><input id="pf_annees" type="number" min="1" max="15" step="1" value="2" oninput="pfCalculer()"></div>
         </div>
@@ -2334,6 +2340,63 @@ function pfTypeChange(){
   pfCalculer();
 }
 
+function pfLibelle(type){
+  return type.startsWith('COL-') ? type.replace('COL-','').replace('PH','Penthouse — ') : (type.startsWith('PH') ? type.replace('PH','Penthouse — ') : type);
+}
+
+// Lignes d'appartements : la 1re (champs historiques) + les lignes ajoutées pour un achat groupé
+function pfLots(){
+  const lots = [];
+  const t1 = document.getElementById('pf_type').value;
+  const p1 = parseFloat(document.getElementById('pf_prix').value)||0;
+  const q1 = Math.max(1, parseInt(document.getElementById('pf_qte').value)||1);
+  if(t1 || p1) lots.push({ type:t1, qte:q1, prix:p1 });
+  document.querySelectorAll('#pfLignes .pf-ligne').forEach(function(l){
+    const t = l.querySelector('.pf-t').value;
+    const p = parseFloat(l.querySelector('.pf-p').value)||0;
+    const q = Math.max(1, parseInt(l.querySelector('.pf-q').value)||1);
+    if(t || p) lots.push({ type:t, qte:q, prix:p });
+  });
+  return lots;
+}
+
+function pfAjouterLigne(){
+  const projet = document.getElementById('pf_projet').value;
+  const codes = TYPES_PAR_PROJET[projet] || Object.keys(TYPES);
+  const opts = '<option value="">Choisir...</option>' + codes.map(function(t){
+    const inf = TYPES[t];
+    return '<option value="'+t+'">'+pfLibelle(t)+' — '+inf.nb+' pièces '+inf.surface+' m²</option>';
+  }).join('');
+  const d = document.createElement('div');
+  d.className = 'pf-ligne form-grid';
+  d.style.cssText = 'margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);align-items:end';
+  d.innerHTML =
+    '<div class="form-group"><label>Type de bien</label><select class="pf-t" onchange="pfLigneType(this)">'+opts+'</select></div>'+
+    '<div class="form-group"><label>Quantité</label><input class="pf-q" type="number" min="1" max="99" step="1" value="1" oninput="pfCalculer()"></div>'+
+    '<div class="form-group"><label>Prix par appartement (F CFA)</label><input class="pf-p" type="number" oninput="pfCalculer()"></div>'+
+    '<div class="form-group"><button class="btn btn-outline btn-sm" type="button" onclick="this.closest(\'.pf-ligne\').remove();pfCalculer()">🗑 Retirer</button></div>';
+  document.getElementById('pfLignes').appendChild(d);
+}
+
+function pfLigneType(sel){
+  const l = sel.closest('.pf-ligne'), inf = TYPES[sel.value], p = l.querySelector('.pf-p');
+  if(inf && inf.prix && !p.value) p.value = inf.prix;
+  pfCalculer();
+}
+
+// Totaux de l'achat (un ou plusieurs appartements)
+function pfTotaux(){
+  const lots = pfLots();
+  const nbAppart = lots.reduce(function(s,l){ return s + l.qte; }, 0);
+  const brut = lots.reduce(function(s,l){ return s + l.qte*l.prix; }, 0);
+  const rv = parseFloat(document.getElementById('pf_remise').value)||0;
+  const pct = document.getElementById('pf_remiseU').value === 'P';
+  const remise = Math.min(brut, Math.max(0, pct ? Math.round(brut*Math.min(100,rv)/100) : rv));
+  const fraisUnit = parseFloat(document.getElementById('pf_frais').value)||0;
+  return { lots:lots, nbAppart:nbAppart, brut:brut, remise:remise, remisePct:pct ? Math.min(100,rv) : null,
+           net:brut-remise, fraisUnit:fraisUnit, fraisTotal:fraisUnit*nbAppart };
+}
+
 function pfReset(garderProspect){
   if(!garderProspect){
     document.getElementById('pf_nom').value='';
@@ -2341,17 +2404,23 @@ function pfReset(garderProspect){
   }
   document.getElementById('pf_type').value='';
   document.getElementById('pf_surface').value='';
+  document.getElementById('pf_qte').value=1;
   document.getElementById('pf_prix').value='';
   document.getElementById('pf_frais').value=FRAIS_DEF;
+  document.getElementById('pf_remise').value='';
+  document.getElementById('pf_remiseU').value='F';
   document.getElementById('pf_apport').value='';
   document.getElementById('pf_annees').value=2;
+  document.getElementById('pfLignes').innerHTML='';
   document.getElementById('pfApercu').style.display='none';
 }
 
 // Calcule l'échéancier sur la durée choisie (en années → mensualités égales,
 // le dernier mois absorbant l'arrondi pour que la somme tombe juste).
+// Pour un achat groupé : un seul échéancier sur le total net (remise déduite).
 function pfCalculerEcheancier(){
-  const prix = parseFloat(document.getElementById('pf_prix').value)||0;
+  const T = pfTotaux();
+  const prix = T.net;
   const apport = parseFloat(document.getElementById('pf_apport').value)||0;
   const annees = Math.max(1, parseInt(document.getElementById('pf_annees').value)||1);
   const nbMois = annees*12;
@@ -2363,14 +2432,19 @@ function pfCalculerEcheancier(){
 
 function pfCalculer(){
   const d = pfCalculerEcheancier();
+  const T = pfTotaux();
   const zone = document.getElementById('pfApercu');
   if(!d.prix){ zone.style.display='none'; return; }
   zone.style.display='block';
+  const groupe = T.nbAppart > 1;
   zone.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;font-size:13px">
+      ${groupe ? `<div><div style="color:var(--gray);font-size:11px">APPARTEMENTS</div><div style="font-weight:800;color:#00294d;font-size:16px">${T.nbAppart}</div></div>
+      <div><div style="color:var(--gray);font-size:11px">PRIX TOTAL${T.remise?' (APRÈS REMISE)':''}</div><div style="font-weight:800;color:#00294d;font-size:16px">${fmt(d.prix)} F</div></div>` : ''}
       <div><div style="color:var(--gray);font-size:11px">RESTE À PAYER</div><div style="font-weight:800;color:#00294d;font-size:16px">${fmt(d.reste)} F</div></div>
       <div><div style="color:var(--gray);font-size:11px">DURÉE</div><div style="font-weight:800;color:#00294d;font-size:16px">${d.annees} an${d.annees>1?'s':''} (${d.nbMois} mois)</div></div>
       <div><div style="color:var(--gray);font-size:11px">MENSUALITÉ</div><div style="font-weight:800;color:#1a7a4a;font-size:16px">${fmt(d.mensualite)} F</div></div>
+      ${groupe ? `<div><div style="color:var(--gray);font-size:11px">FRAIS DE DOSSIER (${T.nbAppart} × ${fmt(T.fraisUnit)})</div><div style="font-weight:800;color:#00294d;font-size:16px">${fmt(T.fraisTotal)} F</div></div>` : ''}
     </div>`;
 }
 
@@ -2378,15 +2452,30 @@ async function genererProforma(){
   const nom = document.getElementById('pf_nom').value.trim();
   const type = document.getElementById('pf_type').value;
   const d = pfCalculerEcheancier();
+  const T = pfTotaux();
   if(!type){ toast('Choisissez un type de bien.','danger'); return; }
+  if(T.lots.some(function(l){ return !l.type; })){ toast('Choisissez le type de bien de chaque ligne (ou retirez la ligne vide).','danger'); return; }
+  if(T.lots.some(function(l){ return !l.prix; })){ toast('Le prix du logement est obligatoire pour chaque ligne.','danger'); return; }
   if(!d.prix){ toast('Le prix du logement est obligatoire.','danger'); return; }
+  const groupe = T.nbAppart > 1;
 
   const numProforma = 'PRO-'+new Date().getFullYear()+'-'+String(Date.now()).slice(-5);
   const dateEdit = new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const dateValidite = new Date(Date.now()+30*24*60*60*1000).toLocaleDateString('fr-FR');
   const inf = TYPES[type] || {nb:'?',surface:'?'};
-  const libelleType = type.startsWith('COL-') ? type.replace('COL-','').replace('PH','Penthouse — ') : (type.startsWith('PH') ? type.replace('PH','Penthouse — ') : type);
-  const frais = parseFloat(document.getElementById('pf_frais').value)||0;
+  const libelleType = pfLibelle(type);
+  const frais = T.fraisTotal;
+  const lignesLots = T.lots.map(function(l){
+    const i = TYPES[l.type] || {nb:'?',surface:'?'};
+    return `<tr><td>${pfLibelle(l.type)} — ${i.nb} pièces</td><td style="text-align:center">${i.surface} m²</td><td style="text-align:center">${l.qte}</td><td style="text-align:right">${fmt(l.prix)} F</td><td style="text-align:right;font-weight:700">${fmt(l.prix*l.qte)} F</td></tr>`;
+  }).join('');
+  const tableLots = groupe ? `
+    <p style="font-size:10pt;font-weight:700;color:#00294d;margin-top:14px">Achat groupé — ${T.nbAppart} appartements :</p>
+    <table class="echeancier-table">
+      <thead><tr><th style="text-align:left">Désignation</th><th>Surface</th><th>Qté</th><th>Prix unitaire</th><th>Total</th></tr></thead>
+      <tbody>${lignesLots}</tbody>
+    </table>` : '';
+  const ligneTypeInfo = groupe ? '' : `<tr><td style="font-weight:700">Type de bien</td><td>${libelleType} — ${inf.nb} pièces sur ${inf.surface} m²</td></tr>`;
 
   let lignesEcheancier = '';
   for(let i=1;i<=d.nbMois;i++){
@@ -2426,19 +2515,22 @@ async function genererProforma(){
     </div>
     <div class="band">Bâtiments, Contrôles, Travaux publics, Etudes techniques, Promotions Immobilières, Réaménagements, Ventes de terrains</div>
 
-    <h1>FACTURE PROFORMA</h1>
+    <h1>FACTURE PROFORMA${groupe?' — ACHAT GROUPÉ':''}</h1>
     <div class="sub">⚠ Document indicatif et non contractuel — valable jusqu'au ${dateValidite}</div>
 
     <table class="info-table">
       <tr><td style="width:35%;font-weight:700">Prospect</td><td>${nom||'……………………………'}</td></tr>
       <tr><td style="font-weight:700">Téléphone</td><td>${document.getElementById('pf_tel').value||'……………………………'}</td></tr>
       <tr><td style="font-weight:700">Programme</td><td>${NOMS_PROJET[document.getElementById('pf_projet').value]||'Cité Sainte-Élisabeth'} — San-Pedro</td></tr>
-      <tr><td style="font-weight:700">Type de bien</td><td>${libelleType} — ${inf.nb} pièces sur ${inf.surface} m²</td></tr>
+      ${ligneTypeInfo}
     </table>
+    ${tableLots}
 
     <div class="prix-box">
-      <div><strong>Prix du logement :</strong> <span style="font-size:14pt;font-weight:800;color:#00294d">${fmt(d.prix)} F CFA</span></div>
-      ${frais?`<div style="margin-top:4px"><strong>Frais de dossier :</strong> ${fmt(frais)} F CFA</div>`:''}
+      ${groupe ? `<div><strong>Prix total des ${T.nbAppart} appartements :</strong> ${fmt(T.brut)} F CFA</div>` : ''}
+      ${groupe && T.remise ? `<div style="margin-top:4px"><strong>Remise achat groupé${T.remisePct!=null?' ('+T.remisePct+' %)':''} :</strong> <span style="color:#1a7a4a;font-weight:700">− ${fmt(T.remise)} F CFA</span></div>` : ''}
+      <div style="margin-top:${groupe?'4':'0'}px"><strong>${groupe ? 'Prix net à payer' : 'Prix du logement'} :</strong> <span style="font-size:14pt;font-weight:800;color:#00294d">${fmt(d.prix)} F CFA</span></div>
+      ${frais?`<div style="margin-top:4px"><strong>Frais de dossier :</strong> ${groupe ? T.nbAppart+' × '+fmt(T.fraisUnit)+' = ' : ''}${fmt(frais)} F CFA</div>`:''}
       <div style="margin-top:4px"><strong>Apport initial :</strong> <span style="color:#1a7a4a;font-weight:700">${fmt(d.apport)} F CFA</span> &nbsp;&nbsp; <strong>Reste à financer :</strong> <span style="color:#a32d2d;font-weight:700">${fmt(d.reste)} F CFA</span></div>
       <div style="margin-top:4px"><strong>Durée souhaitée :</strong> ${d.annees} an${d.annees>1?'s':''} (${d.nbMois} mensualités)</div>
     </div>
